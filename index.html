@@ -303,17 +303,20 @@ ownerUi();
 /* 表示 */
 function blink(){SG.colon(true);setTimeout(()=>SG.colon(false),500)}
 function drawCue(t){
-  const on=!!CUE&&CUE.target>t;
+  /* 出す CUE: 一覧があれば、その中でいちばん近い未来のもの(親機が寝ていても、自分で次に進む)。なければ今までどおり */
+  const nx=qReady?qNext(t):null;
+  const C=nx&&(!CUE||CUE.target<=t||nx.target<CUE.target)?nx:CUE;
+  const on=!!C&&C.target>t;
   if(role==='master'){
-    $('cml').textContent=on?CUE.label:'--';$('cml').style.color=on?CUE.color:'#64748B';
-    $('cmt').textContent=on?mmss(CUE.target):'--:--';$('cmt').style.color=on?'#CBD5E1':'#64748B';
-    const mr=on?CUE.target-t:0;
-    $('cmr').textContent=on?p2(Math.floor(mr/60))+':'+p2(mr%60):'--:--';$('cmr').style.color=on?CUE.color:'#64748B';
+    $('cml').textContent=on?C.label:'--';$('cml').style.color=on?C.color:'#64748B';
+    $('cmt').textContent=on?mmss(C.target):'--:--';$('cmt').style.color=on?'#CBD5E1':'#64748B';
+    const mr=on?C.target-t:0;
+    $('cmr').textContent=on?p2(Math.floor(mr/60))+':'+p2(mr%60):'--:--';$('cmr').style.color=on?C.color:'#64748B';
   }else if(role==='cue'){
-    const r=on?CUE.target-t:0;
-    $('cueLabel').textContent=on?CUE.label:'--';$('cueLabel').style.color=on?CUE.color:'#64748B';
-    $('cueTargetTime').textContent=on?mmss(CUE.target):'--:--';$('cueTargetTime').style.color=on?'#e2e8f0':'#64748B';
-    $('cueRemain').textContent=on?p2(Math.floor(r/60))+':'+p2(r%60):'--:--';$('cueRemain').style.color=on?CUE.color:'#64748B';
+    const r=on?C.target-t:0;
+    $('cueLabel').textContent=on?C.label:'--';$('cueLabel').style.color=on?C.color:'#64748B';
+    $('cueTargetTime').textContent=on?mmss(C.target):'--:--';$('cueTargetTime').style.color=on?'#e2e8f0':'#64748B';
+    $('cueRemain').textContent=on?p2(Math.floor(r/60))+':'+p2(r%60):'--:--';$('cueRemain').style.color=on?C.color:'#64748B';
   }
 }
 function tick(){
