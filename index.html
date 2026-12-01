@@ -93,6 +93,29 @@ button:active{transform:scale(.95)}
 *{touch-action:manipulation}
 /* スマホで、ページの横幅をブラウザが勝手に広げないようにする(左端が切れるのを防ぐ) */
 html{overflow:hidden}
+/* ===== 一覧のページ(?role=list): CUE を前もって何本も入れておく ===== */
+#lv{display:none;width:min(560px,94vw);margin:0 auto;text-align:left;font-family:Roboto,sans-serif}
+body.l{justify-content:flex-start;padding-top:14px;box-sizing:border-box}
+.l #lv{display:block}
+.l #topRow,.l #modeRow,.l #lblRow,.l #cueInfo,.l #ghost,.l #dbg{display:none}
+.l #display{font-size:56px;border-width:3px;margin:0 auto 10px}
+.l #status{margin:0 0 10px}
+#lIn{width:150px;font-size:24px;font-family:monospace;padding:8px 10px;border-radius:8px;border:1px solid #475569;background:#0f172a;color:#e2e8f0;letter-spacing:.05em}
+#lIn.bad{border-color:#ef4444;background:#3a1010}
+#lPre{font-family:monospace;font-size:20px;color:#94a3b8;margin-left:10px}
+.lRow1{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+.lRow1 button{padding:10px 16px;font-size:17px;font-weight:900}
+#lList{max-height:calc(100vh - 290px);overflow:auto;border-top:1px solid #1e293b}
+.li{display:grid;grid-template-columns:110px minmax(0,1fr) 90px 40px;align-items:center;gap:8px;height:40px;padding:0 6px;border-bottom:1px solid #1e293b;font-size:18px}
+.li .tm{font-family:monospace}
+.li .rm{text-align:right;font-family:monospace;color:#94a3b8}
+.li button{padding:4px 0;font-size:15px;background:#1e293b}
+.li.past{opacity:.3}
+.li.nx{background:rgba(255,255,255,.1)}
+.lEmpty{color:#475569;padding:14px 6px}
+#lAll{position:relative;overflow:hidden;margin-top:12px;padding:8px 16px;font-size:14px;background:#3f1d24;color:#fca5a5}
+#lAll .af{position:absolute;left:0;top:0;bottom:0;width:0;background:rgba(255,255,255,.25)}
+#lAll span{position:relative}
 </style>
 </head>
 <body>
@@ -110,6 +133,12 @@ html{overflow:hidden}
 <div id="dbg"><span id="sy"></span><span id="wl"></span></div>
 <div id="err"></div>
 <div id="ghost" title="2秒長押しで、止めなかった場合の時間に戻して走らせる"><div class="gf"></div><span id="ghostT"></span></div>
+</div>
+<div id="lv">
+<div class="lRow1"><input id="lIn" inputmode="numeric" maxlength="6" placeholder="hhmmss" autocomplete="off"><span id="lPre">--:--:--</span></div>
+<div class="lRow1"><button id="lCm" style="color:#20E0D0">CM入</button><button id="lBk" style="color:#FFF02A">戻り</button></div>
+<div id="lList"></div>
+<button id="lAll"><div class="af"></div><span>全部消す(長押し)</span></button>
 </div>
 <div id="ui">
 <div id="inputPreview">--:--:--</div>
@@ -227,7 +256,7 @@ function seg7(box){
 const SG=seg7(document.getElementById('display'));SG.set('000000');SG.colon(true);
 
 const role=new URLSearchParams(location.search).get('role');
-document.body.className=role==='master'?'m':role==='cue'?'c':'s';
+document.body.className=role==='master'?'m':role==='cue'?'c':role==='list'?'l':'s';
 let off=null,T={running:false,base:0,value:0},CUE=null,lastBlink=-1,alive={},owner=null,ownerReady=false;
 let anchor=null,syncing=false,lastSync=0;
 const DBURL=db.app.options.databaseURL;
@@ -294,8 +323,10 @@ function tick(){
   const x=fmt(t).replace(/:/g,'');
   SG.set(x);
   if(t!==lastBlink){lastBlink=t;if(role!=='master'||T.running)blink()}
-  if(can()&&isRT()&&t>=29*3600){wr({running:true,base:T.base+DAY,value:0});return}
-  if(can()&&CUE&&t>=CUE.target){CUE=null;set(R('cue'),null).catch(bad)}
+  if(can()&&isRT()&&t>=29*3600){wr({running:true,base:T.base+DAY,value:0});if(qItems().length)set(R('cueq'),null).catch(bad);return}
+  if((can()||role==='list')&&qReady)promote(false,t);
+  else if(can()&&CUE&&t>=CUE.target){CUE=null;set(R('cue'),null).catch(bad)}
+  if(role==='list')drawList(t);
   drawCue(t);
   if(role==='master')drawGhost();
 }
@@ -371,13 +402,76 @@ function cueTarget(){
   if(buf.length<=4){const d=buf.padStart(4,'0');let g=t-t%3600+d.slice(0,2)*60+d.slice(2,4)*1;if(g<=t)g+=3600;return g}
   return hms(buf)
 }
-function setCue(label,color){if(!can()||!buf)return;if(T.running&&off===null&&!anchor)return;set(R('cue'),{label,color,target:cueTarget()}).catch(bad)}
-function clearCue(){if(!can())return;set(R('cue'),null).catch(bad)}
+/* ===== CUE の一覧(rooms/<room>/cueq) =====
+   CUE に出すのは、いつも「一覧の中で、いちばん近い未来のもの」。時間が過ぎたら、自動で次が出る。
+   子機・CUE が読むのは今までどおり rooms/<room>/cue(1つ)。親機と一覧のページが、そこに「次の1本」を入れる。
+   ルールが古くて一覧に書けないときは、今までどおり cue に直接書く */
+let Q={},qReady=false,qOK=null,lastProm='';
+onValue(R('cueq'),s=>{Q=s.val()||{};qReady=true;lastProm=''},bad);
+const qItems=()=>Object.entries(Q).filter(([k,v])=>v&&typeof v.target==='number').map(([id,v])=>({id,...v})).sort((a,b)=>a.target-b.target);
+const qNext=t=>qItems().find(x=>x.target>t);
+const qId=()=>'c'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+/* 一覧の「次の1本」を cue に入れる。force: 消したあと(次がなければ cue も消す) */
+function promote(force,t){
+  if(t==null){if(off===null&&!anchor)return;t=Math.min(secs(),359999)}
+  const nx=qNext(t);
+  if(nx){
+    const sig=nx.label+nx.color+nx.target;
+    if((!CUE||CUE.label+CUE.color+CUE.target!==sig)&&lastProm!==sig){lastProm=sig;set(R('cue'),{label:nx.label,color:nx.color,target:nx.target}).catch(e=>{lastProm='';bad(e)})}
+  }else if(CUE&&(force||t>=CUE.target)){if(lastProm!=='-'){lastProm='-';set(R('cue'),null).catch(e=>{lastProm='';bad(e)})}}
+  /* 1時間以上前に過ぎたものは、一覧から片づける */
+  qItems().filter(x=>x.target<t-3600).forEach(x=>set(R('cueq/'+x.id),null).catch(()=>{}));
+}
+function qAdd(label,color,target,fallback){
+  set(R('cueq/'+qId()),{label,color,target})
+    .then(()=>{qOK=true;promote(false)})
+    .catch(e=>{qOK=false;if(fallback)set(R('cue'),{label,color,target}).catch(bad);else bad(e)});
+}
+function setCue(label,color){if(!can()||!buf)return;if(T.running&&off===null&&!anchor)return;const target=cueTarget();
+  if(qOK===false){set(R('cue'),{label,color,target}).catch(bad);return}
+  qAdd(label,color,target,true)}
+/* CUEクリア: 今出ている1本(ネクスト)だけ消す。押すたびに次が消える */
+function clearCue(){if(!can())return;
+  const nx=qOK!==false&&qReady?qNext(Math.min(secs(),359999)):null;
+  if(nx)set(R('cueq/'+nx.id),null).then(()=>promote(true)).catch(bad);
+  else set(R('cue'),null).catch(bad)}
+/* ===== 一覧のページ ===== */
+let lSig='';
+function lParse(){const v=$('lIn').value.replace(/\D/g,'').slice(0,6);if($('lIn').value!==v)$('lIn').value=v;return v?hms(v):null}
+function lPre(){const v=$('lIn').value;$('lPre').textContent=v?fmt(hms(v)):'--:--:--';$('lIn').classList.remove('bad')}
+function lAdd(label,color){
+  const tg=lParse();if(tg==null)return;
+  if(off===null&&!anchor)return;
+  if(tg<=Math.min(secs(),359999)){$('lIn').classList.add('bad');return}
+  qAdd(label,color,tg,false);$('lIn').value='';lPre();$('lIn').focus();
+}
+function drawList(t){
+  const it=qItems(),nx=qNext(t);
+  const sig=it.map(x=>x.id+(x.target>t?Math.max(0,x.target-t):'p')).join()+(nx?nx.id:'');
+  if(sig===lSig)return;lSig=sig;
+  const L=$('lList');L.textContent='';
+  if(!it.length){const e=document.createElement('div');e.className='lEmpty';e.textContent='(まだ入っていません)';L.appendChild(e);return}
+  it.forEach(x=>{
+    const r=document.createElement('div');r.className='li'+(x.target<=t?' past':'')+(nx&&x.id===nx.id?' nx':'');
+    const c=(cl,tx)=>{const d=document.createElement('div');d.className=cl;d.textContent=tx;r.appendChild(d);return d};
+    c('tm',fmt(x.target));
+    c('lb',x.label).style.color=x.color;
+    const rm=x.target-t;c('rm',x.target>t?(rm>=3600?fmt(rm):mmss(rm)):'');
+    const b=document.createElement('button');b.textContent='✕';b.onclick=()=>set(R('cueq/'+x.id),null).then(()=>promote(true)).catch(bad);r.appendChild(b);
+    L.appendChild(r);
+  });
+}
+if(role==='list'){
+  $('lIn').addEventListener('input',lPre);
+  $('lCm').onclick=()=>lAdd('CM入り','#20E0D0');
+  $('lBk').onclick=()=>lAdd('現場戻り','#FFF02A');
+  hold($('lAll'),$('lAll').querySelector('.af'),1000,()=>false,()=>set(R('cueq'),null).then(()=>promote(true)).catch(bad));
+}
 function qrShow(v){$('qrOv').style.display=v?'flex':'none'}
 Object.assign(window,{press,clearInput,setTimer,resetTimer,toggleTimer,toggleLock,setCue,clearCue,qrShow,pinToggle});
 
 /* 子機:TAP HERE を出す */
-if(role!=='master')$('tap').style.display='flex';
+if(role!=='master'&&role!=='list')$('tap').style.display='flex';
 
 /* 時計合わせ:サーバー時刻を3回測り、往復が一番速いものを採用。端末内部のストップウォッチで数える */
 function showSync(r){$('sy').textContent=r<0?'SYNC SLOW':'SYNC '+Math.round(r)+'ms'}
@@ -476,6 +570,7 @@ async function pinToggle(){
 const dg=$('dg'),box=q('.container');
 function fit(){
   if(role==='master'){box.style.transform='scale(1)';const r=box.getBoundingClientRect();box.style.transform=`scale(${Math.min(innerWidth*.92/r.width,innerHeight*.92/r.height)})`}
+  else if(role==='list')return;
   else if(role==='cue'){dg.style.transform='scale(1)';const r=dg.getBoundingClientRect();dg.style.transform=`scale(${Math.min(innerWidth*.88/r.width,innerHeight*.88/r.height)*.7})`}
   else{dg.style.transform='rotate(90deg) scale(1)';const r=dg.getBoundingClientRect();dg.style.transform=`rotate(90deg) scale(${Math.min(innerHeight*.88/r.width,innerWidth*.88/r.height)})`}
 }
