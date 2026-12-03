@@ -27,7 +27,7 @@ button{font-family:Roboto,sans-serif;cursor:pointer}
 #vTop .box{font-size:58px}
 #vR{display:flex;flex-direction:column;align-items:flex-end;gap:6px}
 #up{display:none;background:#1e293b;color:#cbd5e1;border:1px solid #475569;border-radius:8px;padding:8px 14px;font-size:15px;font-weight:700}
-#lst{flex:1;min-height:0;overflow-y:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;touch-action:pan-y}
+#lst{flex:1;min-height:0;overflow-y:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;touch-action:pan-y pinch-zoom}
 #lst::-webkit-scrollbar{display:none}
 .r{display:grid;grid-template-columns:26px 100px 96px minmax(0,1fr) 110px;align-items:center;height:36px;font-size:19px;font-weight:700;padding:0 8px;border-radius:6px}
 .r .mk{font-weight:900;text-align:center}
@@ -312,7 +312,8 @@ function draw(){
 setInterval(draw,100);
 
 /* 子機: 画面に合わせて拡大。画面が寝ないようにする */
-function fit(){if(isIn)return;const k=Math.min(innerWidth/640,innerHeight/300);$('vw').style.transform='translate(-50%,-50%) scale('+k+')'}
+/* 指で広げる(ピンチ)拡大はブラウザにまかせる。拡大しても元の大きさの合わせ方は変えない(画面の外枠の大きさで合わせる) */
+function fit(){if(isIn)return;const de=document.documentElement,k=Math.min(de.clientWidth/640,de.clientHeight/300);$('vw').style.transform='translate(-50%,-50%) scale('+k+')'}
 addEventListener('resize',fit);fit();
 let wl=null;
 async function awake(){try{if('wakeLock' in navigator&&!wl){wl=await navigator.wakeLock.request('screen');wl.addEventListener('release',()=>{wl=null})}}catch(e){}}
