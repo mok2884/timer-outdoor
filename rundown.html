@@ -8,12 +8,12 @@
 <!-- 自分用の進行表。?role=input が入力機(パソコン)、何もつけないと子機(スマホ横画面・見るだけ)。
      時刻はいつも時計の時刻(放送の 5:00:00〜28:59:59、サーバーに合わせた時計)。タイマーとは関係なく動く。
      データは rooms/<room>/my に置く(タイマー・CUE・CM進行とは別の置き場所) -->
-<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;700;900&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700;900&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <style>
 html{overflow:hidden}
-body{margin:0;background:#080d16;color:#e2e8f0;font-family:Roboto,sans-serif;height:100vh;overflow:hidden;overscroll-behavior:none}
+body{margin:0;background:#080d16;color:#e2e8f0;font-family:Roboto,'Noto Sans JP',sans-serif;font-variant-numeric:tabular-nums;height:100vh;overflow:hidden;overscroll-behavior:none}
 *{touch-action:manipulation}
-button{font-family:Roboto,sans-serif;cursor:pointer}
+button{font-family:inherit;cursor:pointer}
 .box{display:flex;justify-content:center;background:#000;border:3px solid #d9d9d9;border-radius:.114em;padding:.3em .42em;box-shadow:0 0 .0732em rgba(217,217,217,.8);width:max-content}
 .box svg{display:block;height:.7485em;width:auto;overflow:visible}
 /* 色(子機と入力機で同じ) */
@@ -21,25 +21,26 @@ button{font-family:Roboto,sans-serif;cursor:pointer}
 #st{font-size:13px;font-weight:700;color:#ef4444}
 
 /* ===== 子機(スマホ横画面) ===== 640×300 の画面を作って、画面いっぱいに拡大する */
-#vw{display:none;position:absolute;left:50%;top:50%;width:640px;height:300px;transform-origin:center;padding:10px 22px;box-sizing:border-box;flex-direction:column}
+#vw{display:none;position:absolute;left:50%;top:50%;width:640px;height:300px;transform-origin:center;padding:10px 36px;box-sizing:border-box;flex-direction:column}
 .v #vw{display:flex}
-#vTop{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px}
+#vTop{display:flex;justify-content:center;align-items:flex-start;margin-bottom:8px;position:relative}
+#vR{position:absolute;right:0;top:0}
 #vTop .box{font-size:64px}
 #vR{display:flex;flex-direction:column;align-items:flex-end;gap:6px}
 #up{display:none;background:#1e293b;color:#cbd5e1;border:1px solid #475569;border-radius:8px;padding:8px 14px;font-size:15px;font-weight:700}
 #lst{flex:1;min-height:0;overflow-y:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;touch-action:pan-y pinch-zoom}
 #lst::-webkit-scrollbar{display:none}
-.r{display:grid;grid-template-columns:26px 100px 96px minmax(0,1fr) 110px;align-items:center;height:34px;font-size:19px;font-weight:700;padding:0 8px;border-radius:6px}
-.r .mk{font-weight:900;text-align:center}
+.r{display:grid;grid-template-columns:36px 116px 108px minmax(0,1fr) 104px;align-items:center;height:34px;font-size:19px;font-weight:500;padding:0 8px;border-radius:6px}
+.r .mk{font-weight:700;text-align:left;padding-left:4px}
 .r .tm{color:#cbd5e1}
 .r .x{color:#fff}
 .r .rm{text-align:right;color:#1f2937}
-.r.nx{background:rgba(255,255,255,.12);height:44px;font-size:22px}
+.r.nx{background:rgba(255,255,255,.12);height:44px;font-size:22px;font-weight:700}
 /* 確定: 2行目からは時刻と同じグレー。ネクストの行は、時刻も確定も白 */
 .r .cF{color:#cbd5e1}
 .r.nx .tm,.r.nx .cF{color:#ffffff}
 .r .sp2{grid-column:span 2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.r.nx .rm{color:#7ee8c8;font-size:32px;font-weight:900}
+.r.nx .rm{color:#7ee8c8;font-size:32px;font-weight:700}
 /* ネクストの行は固定。その下(2行目から)がスクロールする */
 #nxw{flex:none}
 #lst{scroll-snap-type:y mandatory}
@@ -52,7 +53,7 @@ button{font-family:Roboto,sans-serif;cursor:pointer}
 .i #iw{display:flex}
 #iTop{display:flex;justify-content:center;align-items:center;gap:12px;margin-bottom:14px}
 #iTop .box{font-size:56px}
-.in{background:#0f172a;color:#e2e8f0;border:1px solid #475569;border-radius:8px;padding:8px 10px;font-family:Roboto,sans-serif;font-weight:700;font-size:22px;width:118px;letter-spacing:.04em}
+.in{background:#0f172a;color:#e2e8f0;border:1px solid #475569;border-radius:8px;padding:8px 10px;font-family:inherit;font-weight:700;font-size:22px;width:118px;letter-spacing:.04em}
 .in.bad{border-color:#ef4444;background:#3a1010}
 .row{display:flex;gap:8px;align-items:center;margin-bottom:10px}
 .lb{font-size:13px;color:#94a3b8}
@@ -187,6 +188,7 @@ function seg7(box){
     colon(on){cols.forEach(g=>g.style.opacity=on?1:SEG.cOff)}
   };
 }
+if(!isIn)SEG.T=11;  /* 子機の時計だけ、7セグの線を少し太く */
 const SG=seg7($(isIn?'iClk':'vClk'));SG.set('000000');SG.colon(true);
 
 /* ===== 時計(サーバーに合わせる) =====
