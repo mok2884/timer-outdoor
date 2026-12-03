@@ -35,7 +35,7 @@ button{font-family:inherit;cursor:pointer}
 #up{display:none;background:#1e293b;color:#cbd5e1;border:1px solid #475569;border-radius:8px;padding:8px 14px;font-size:15px;font-weight:700}
 #lst{flex:1;min-height:0;overflow-y:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;touch-action:pan-y pinch-zoom}
 #lst::-webkit-scrollbar{display:none}
-.r{display:grid;grid-template-columns:36px 116px 108px minmax(0,1fr) 104px;align-items:center;height:34px;font-size:19px;font-weight:500;padding:0 8px;border-radius:6px}
+.r{display:grid;grid-template-columns:36px 134px 100px minmax(0,1fr) 104px;align-items:center;height:34px;font-size:19px;font-weight:500;padding:0 8px;border-radius:6px}
 .r .mk{font-weight:700;text-align:left;padding-left:4px}
 .r .tm{color:#cbd5e1}
 .r .x{color:#fff}
@@ -48,6 +48,8 @@ button{font-family:inherit;cursor:pointer}
 .r.nx .rm{color:#7ee8c8;font-size:32px;font-weight:700}
 /* ネクストの行は固定。その下(2行目から)がスクロールする */
 #nxw{flex:none}
+/* 次の放送の日の行に付ける「翌」 */
+.yk{font-size:.62em;font-weight:500;color:#94a3b8;margin-right:4px;vertical-align:.15em}
 #lst{scroll-snap-type:y mandatory}
 #lst .r{scroll-snap-align:start}
 .empty{color:#475569;text-align:center;padding:30px 0;font-size:18px}
@@ -66,7 +68,7 @@ button{font-family:inherit;cursor:pointer}
 .kb{background:#334155;border:none;border-radius:8px;padding:10px 18px;font-size:17px;font-weight:900}
 #err{font-size:13px;color:#fca5a5}
 #pl{flex:1;min-height:0;overflow-y:auto;border-top:1px solid #1e293b}
-.li{display:grid;grid-template-columns:22px 92px 74px minmax(0,1fr) 84px 36px;gap:6px;align-items:center;height:36px;padding:0 6px;border-bottom:1px solid #1e293b;font-size:16px;font-weight:700}
+.li{display:grid;grid-template-columns:22px 112px 74px minmax(0,1fr) 84px 36px;gap:6px;align-items:center;height:36px;padding:0 6px;border-bottom:1px solid #1e293b;font-size:16px;font-weight:700}
 .li .mk{font-weight:900;text-align:center}
 .li .tm{color:#cbd5e1}
 .li .x{color:#fff}
@@ -203,6 +205,14 @@ let off=null,anchor=null,syncing=false,lastSync=0;
 const DBURL=db.app.options.databaseURL;
 const nowMs=()=>anchor?anchor.srv+(performance.now()-anchor.perf):Date.now()+(off||0);
 function bNow(){let s=Math.floor(((nowMs()+JST)%(DAY*1000))/1000);if(s<5*3600)s+=DAY;return s}
+/* 進行表の時刻は「日付つき」(1970年からの秒)で持つ。前の形(放送の1日の中の秒)のものは、今日の分として読む */
+const nowAbs=()=>Math.floor(nowMs()/1000);
+const bIdx=ms=>Math.floor((ms+JST-5*3600000)/86400000);        /* 放送の何日目か */
+const midS=i=>(i*86400000+5*3600000-JST)/1000-5*3600;           /* その放送の日の 0:00(秒) */
+const absT=x=>x>1e9?x:midS(bIdx(nowMs()))+x;
+const bsec=a=>a-midS(bIdx(a*1000));                               /* 放送の日の中の時刻(5:00〜28:59) */
+const isNext=a=>bIdx(a*1000)>bIdx(nowMs());
+function tmEl(cl,a){const d=document.createElement('span');d.className=cl;const y=document.createElement('span');y.className='yk';y.textContent='翌';if(!isNext(a))y.style.visibility='hidden';d.append(y,fmt(bsec(a)));return d}  /* 「翌」がない行も同じ幅をあけて、時刻の位置をそろえる */
 onValue(ref(db,'.info/serverTimeOffset'),s=>{off=s.val()});
 let conn=false;
 onValue(ref(db,'.info/connected'),s=>{conn=!!s.val();$(isIn?'iSt':'vSt').textContent=conn?'':'UNLINK';if(conn)resync(true)});
@@ -229,7 +239,7 @@ setInterval(()=>{if(!anchor||performance.now()-lastSync>60000)resync()},5000);
 /* ===== データ: rooms/<room>/my/<id> = {k:'F'確定|'C'Q CM|'S'曲, t:時刻(秒), e:曲明け(秒。曲だけ)} ===== */
 let D={};
 onValue(R('my'),s=>{D=s.val()||{};lastV=null;lastI=null;draw()},()=>{});
-const items=()=>Object.entries(D).filter(([k,v])=>v&&typeof v.t==='number').map(([id,v])=>({id,...v})).sort((a,b)=>a.t-b.t);
+const items=()=>Object.entries(D).filter(([k,v])=>v&&typeof v.t==='number').map(([id,v])=>({id,...v,old:v.t<1e9,t:absT(v.t),e:typeof v.e==='number'?absT(v.e):undefined})).sort((a,b)=>a.t-b.t);
 const endOf=x=>x.k==='S'&&typeof x.e==='number'?x.e:x.t;
 const KD={F:['','確定','cF'],C:['Q','Q CM','cC'],S:['M','曲入り','cS']};
 
@@ -249,7 +259,7 @@ function drawView(n){
   fut.forEach((r,i)=>{
     const e=document.createElement('div');e.className='r'+(i===0?' nx':'');
     const c=(cl,tx)=>{const d=document.createElement('span');d.className=cl;d.textContent=tx;e.appendChild(d)};
-    c('mk '+r.c,r.mk);c('tm',fmt(r.t));
+    c('mk '+r.c,r.mk);e.appendChild(tmEl('tm',r.t));
     if(r.f)c(r.c+' sp2',r.lb);
     else{c(r.c,r.lb);
       /* 曲入り: 曲尺の数字の前に「曲尺」(こはく色) */
@@ -263,15 +273,18 @@ function drawView(n){
 }
 /* スクロール: 下に動かしている間は「先頭へ」を出す。20秒さわらなければ先頭に戻る */
 let backT=null;
+/* 指やホイールでさわったときだけ、20秒を数え直す(行が消えて位置が動いたときは数え直さない) */
 function scrolled(){
-  $('up').style.display=$('lst').scrollTop>4?'block':'none';
-  clearTimeout(backT);
-  if($('lst').scrollTop>4)backT=setTimeout(toTop,20000);
+  const down=$('lst').scrollTop>4;
+  $('up').style.display=down?'block':'none';
+  if(!down){clearTimeout(backT);backT=null}
+  else if(!backT)backT=setTimeout(toTop,20000);
 }
-function toTop(){$('lst').scrollTo({top:0,behavior:'smooth'})}
+function touched(){clearTimeout(backT);backT=setTimeout(toTop,20000)}
+function toTop(){clearTimeout(backT);backT=null;$('lst').scrollTo({top:0,behavior:'smooth'})}
 if(!isIn){
   $('lst').addEventListener('scroll',scrolled,{passive:true});
-  $('lst').addEventListener('touchstart',scrolled,{passive:true});
+  ['touchstart','touchmove','wheel','pointerdown'].forEach(t=>$('lst').addEventListener(t,touched,{passive:true}));
   $('up').onclick=toTop;
 }
 
@@ -292,7 +305,7 @@ function drawInput(n){
       const K=KD[x.k]||KD.F;
       const r=document.createElement('div');r.className='li'+(tgt(x)===nxT?' nx':'');r.dataset.id=x.id;
       const c=(cl,tx)=>{const d=document.createElement('span');d.className=cl;d.textContent=tx;r.appendChild(d);return d};
-      c('mk '+K[2],K[0]);c('tm',fmt(x.t));
+      c('mk '+K[2],K[0]);r.appendChild(tmEl('tm',x.t));
       if(x.k==='F'){
         const m=document.createElement('input');m.className='nm cF';m.maxLength=20;m.placeholder='確定';m.value=x.n||'';m.autocomplete='off';
         const save=()=>{const v=m.value.trim();if(v===(x.n||''))return;set(R('my/'+x.id+'/n'),v||null).catch(e=>{$('err').textContent='保存できません: '+(e.code||e.message)})};
@@ -301,7 +314,7 @@ function drawInput(n){
         r.appendChild(m);
       }else{
         c(K[2],K[1]);
-        const w=c('','');if(x.k==='S'){const a=document.createElement('span');a.className='x';a.textContent=rem(endOf(x)-x.t);const b=document.createElement('span');b.className='ak';b.textContent=' 明け '+fmt(endOf(x));w.append(a,b)}
+        const w=c('','');if(x.k==='S'){const a=document.createElement('span');a.className='x';a.textContent=rem(endOf(x)-x.t);const b=document.createElement('span');b.className='ak';b.textContent=' 明け '+(isNext(endOf(x))?'翌 ':'')+fmt(bsec(endOf(x)));w.append(a,b)}
       }
       c('rm','');
       const b=document.createElement('button');b.textContent='✕';b.onclick=()=>set(R('my/'+x.id),null).catch(()=>{});r.appendChild(b);
@@ -317,13 +330,22 @@ function bad(id,msg){$(id).classList.add('bad');$('err').textContent=msg||''}
 function add(k){
   $('err').textContent='';['t','e'].forEach(i=>$(i).classList.remove('bad'));
   if(off===null&&!anchor)return;
-  const n=bNow(),t=parse($('t').value);
-  if(t==null){bad('t','時刻を入れてください');return}
-  if(t<=n){bad('t','過ぎた時刻です');return}
+  const nb=bNow(),nA=nowAbs(),ts=parse($('t').value);
+  if(ts==null){bad('t','時刻を入れてください');return}
+  /* 今日(放送の日)の時刻として、日付つきにする */
+  let t=midS(bIdx(nowMs()))+ts;
+  /* 23時間半より先は、打ち間違い(もう過ぎた時刻)とみなす */
+  if(t>nA+23.5*3600){bad('t','過ぎた時刻です');return}
+  if(t<=nA){
+    /* 夜中の0時を過ぎた後に、5:00〜23:59 を打ったら、次の放送の日の分 */
+    if(nb>=DAY&&ts<DAY)t+=DAY;
+    else{bad('t','過ぎた時刻です');return}
+  }
   const o={k,t};
   if(k==='S'){
-    const e=parse($('e').value);
-    if(e==null){bad('e','曲明け時間を入れてください');return}
+    const es=parse($('e').value);
+    if(es==null){bad('e','曲明け時間を入れてください');return}
+    const e=t-bsec(t)+es;   /* 曲入りと同じ放送の日の時刻 */
     if(e<=t){bad('e','曲明けが曲入りより前です');return}
     o.e=e;
   }
@@ -344,7 +366,12 @@ if(isIn){
 }
 /* 片づけ(入力機だけ): 1時間以上前に終わったものを消す。朝5時をまたいだら、前の日の24時台以降のものを消す */
 function tidy(n){
-  items().forEach(x=>{if(endOf(x)<n-3600||(n<6*3600&&x.t>=DAY))set(R('my/'+x.id),null).catch(()=>{})});
+  items().forEach(x=>{
+    /* 1時間以上前に終わったものを消す */
+    if(endOf(x)<n-3600){set(R('my/'+x.id),null).catch(()=>{});return}
+    /* 前の形(日付なし)のものは、日付つきに書きかえる */
+    if(x.old){const o={k:x.k,t:x.t};if(x.e!=null)o.e=x.e;if(x.n)o.n=x.n;set(R('my/'+x.id),o).catch(()=>{})}
+  });
 }
 
 /* ===== 毎回の表示 ===== */
@@ -387,7 +414,8 @@ function draw(){
   if(off===null&&!anchor)return;
   const n=bNow(),x=fmt(n%360000).replace(/:/g,'');
   if(x!==lastS){lastS=x;SG.set(x);SG.colon(true);setTimeout(()=>SG.colon(false),500);if(!isIn)drawAna(n)}
-  if(isIn){drawInput(n);if(++tc%50===0)tidy(n)}else drawView(n);
+  const nA=nowAbs();
+  if(isIn){drawInput(nA);if(++tc%50===0)tidy(nA)}else drawView(nA);
 }
 setInterval(draw,100);
 
