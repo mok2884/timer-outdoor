@@ -36,6 +36,10 @@ button{font-family:Roboto,sans-serif;cursor:pointer}
 .r .rm{text-align:right;color:#1f2937}
 .r.nx{background:rgba(255,255,255,.12);height:44px;font-size:22px}
 .r.nx .rm{color:#7ee8c8;font-size:32px;font-weight:900}
+/* ネクストの行は固定。その下(2行目から)がスクロールする */
+#nxw{flex:none}
+#lst{scroll-snap-type:y mandatory}
+#lst .r{scroll-snap-align:start}
 .empty{color:#475569;text-align:center;padding:30px 0;font-size:18px}
 #tap{position:fixed;inset:0;background:rgba(15,23,42,.8);display:none;justify-content:center;align-items:center;z-index:99;color:#fff;font-size:30px;font-weight:700}
 
@@ -71,6 +75,7 @@ button{font-family:Roboto,sans-serif;cursor:pointer}
 
 <div id="vw">
  <div id="vTop"><div class="box" id="vClk"></div><div id="vR"><span id="vSt"></span><button id="up">↑ 先頭へ</button></div></div>
+ <div id="nxw"></div>
  <div id="lst"></div>
 </div>
 
@@ -221,13 +226,13 @@ function drawView(n){
   const fut=rows.filter(r=>r.t>n).sort((a,b)=>a.t-b.t);
   const sig=fut.map(r=>r.lb+r.t+'/'+(r.t-n)).join();
   if(sig===lastV)return;lastV=sig;
-  const L=$('lst'),st=L.scrollTop;L.textContent='';
-  if(!fut.length){const e=document.createElement('div');e.className='empty';e.textContent='予定なし';L.appendChild(e);return}
+  const L=$('lst'),N=$('nxw'),st=L.scrollTop;L.textContent='';N.textContent='';
+  if(!fut.length){const e=document.createElement('div');e.className='empty';e.textContent='予定なし';N.appendChild(e);return}
   fut.forEach((r,i)=>{
     const e=document.createElement('div');e.className='r'+(i===0?' nx':'');
     const c=(cl,tx)=>{const d=document.createElement('span');d.className=cl;d.textContent=tx;e.appendChild(d)};
     c('mk '+r.c,r.mk);c('tm',fmt(r.t));c(r.c,r.lb);c('x',r.d!=null?rem(r.d):'');c('rm',rem(r.t-n));
-    L.appendChild(e);
+    (i===0?N:L).appendChild(e);
   });
   L.scrollTop=st;
 }
