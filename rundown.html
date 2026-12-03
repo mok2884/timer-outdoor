@@ -26,10 +26,12 @@ button{font-family:inherit;cursor:pointer}
 /* 上の段: 左に7セグの時計、真ん中に日付と「先頭へ」、右にアナログ時計 */
 #vTop{display:flex;justify-content:flex-start;align-items:stretch;gap:14px;margin-bottom:8px}
 #vTop .box{font-size:64px;flex:none}
-#vR{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:space-between;align-items:flex-end;padding:4px 0}
-#vDate{font-size:26px;font-weight:500;color:#94a3b8;white-space:nowrap}
-#vDate .w{font-size:20px;margin-left:2px}
-#ana{flex:none;width:92px;height:92px;align-self:center}
+#vR{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:flex-start;align-items:center;gap:10px;padding:4px 0}
+#vDate{font-size:22px;font-weight:500;color:#94a3b8;white-space:nowrap}
+#vDate .w{font-size:17px;margin-left:7px}
+/* アナログ時計: 四角い文字盤。暗いふちと細い線、7セグと同じうっすらした光(枠の影で付ける。ぼかしは使わない) */
+#aw{flex:none;width:88px;height:88px;align-self:center;box-sizing:border-box;border:3px solid #292524;border-radius:10px;overflow:hidden;box-shadow:0 0 0 .8px #57534e,0 0 4.7px rgba(217,217,217,.8)}
+#ana{display:block;width:100%;height:100%}
 #up{display:none;background:#1e293b;color:#cbd5e1;border:1px solid #475569;border-radius:8px;padding:8px 14px;font-size:15px;font-weight:700}
 #lst{flex:1;min-height:0;overflow-y:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;touch-action:pan-y pinch-zoom}
 #lst::-webkit-scrollbar{display:none}
@@ -89,7 +91,7 @@ button{font-family:inherit;cursor:pointer}
 <div id="tap">TAP HERE</div>
 
 <div id="vw">
- <div id="vTop"><div class="box" id="vClk"></div><div id="vR"><div id="vDate"></div><span id="vSt"></span><button id="up">↑ 先頭へ</button></div><svg id="ana" viewBox="-50 -50 100 100" aria-hidden="true"></svg></div>
+ <div id="vTop"><div class="box" id="vClk"></div><div id="vR"><div id="vDate"></div><span id="vSt"></span><button id="up">↑ 先頭へ</button></div><div id="aw"><svg id="ana" viewBox="-46 -46 92 92" aria-hidden="true"></svg></div></div>
  <div id="nxw"></div>
  <div id="lst"></div>
 </div>
@@ -353,12 +355,18 @@ const AR=Math.PI/180,af=v=>v.toFixed(2);
 function anaInit(){
   const A=$('ana');if(!A)return;
   /* 文字盤: ライトアイボリー。左上が少し明るく、ふちに向かって少し暗い */
-  let h='<defs><radialGradient id="anaF" cx=".42" cy=".36" r=".72"><stop offset="0" stop-color="#efeadc"/><stop offset=".6" stop-color="#e9e2cf"/><stop offset="1" stop-color="#cac4b4"/></radialGradient></defs>'+
-    '<circle r="49" fill="#292524"/><circle r="46" fill="url(#anaF)"/>';
+  let h='<defs><radialGradient id="anaF" cx=".42" cy=".36" r=".8"><stop offset="0" stop-color="#efeadc"/><stop offset=".6" stop-color="#e9e2cf"/><stop offset="1" stop-color="#cac4b4"/></radialGradient></defs>'+
+    '<rect x="-46" y="-46" width="92" height="92" fill="url(#anaF)"/>';
   for(let j=0;j<60;j++){
     const a=j*6*AR,hr=j%5===0,r1=hr?35.8:40.5,w=hr?2.24:.63,op=hr?.73:.61;
     h+='<line x1="'+af(Math.sin(a)*r1)+'" y1="'+af(-Math.cos(a)*r1)+'" x2="'+af(Math.sin(a)*43)+'" y2="'+af(-Math.cos(a)*43)+'" stroke="#1c1917" stroke-width="'+w+'" stroke-opacity="'+op+'"/>';
   }
+  /* 針の影(少し右下にずらした薄い黒)。ぼかしは使わない */
+  h+='<g transform="translate(2.2,2.86)" opacity=".32">'+
+     '<line id="anaHs" x1="0" y1="6" x2="0" y2="-24" stroke="#000" stroke-width="5"/>'+
+     '<line id="anaMs" x1="0" y1="7" x2="0" y2="-37" stroke="#000" stroke-width="2.8"/>'+
+     '<line id="anaSs" x1="0" y1="10" x2="0" y2="-40" stroke="#000" stroke-width="1.2" stroke-linecap="round"/>'+
+     '<circle r="2.4" fill="#000"/></g>';
   h+='<line id="anaH" x1="0" y1="6" x2="0" y2="-24" stroke="#1c1917" stroke-width="5"/>'+
      '<line id="anaM" x1="0" y1="7" x2="0" y2="-37" stroke="#1c1917" stroke-width="2.8"/>'+
      '<line id="anaS" x1="0" y1="10" x2="0" y2="-40" stroke="#b91c1c" stroke-width="1.2" stroke-linecap="round"/>'+
@@ -367,9 +375,8 @@ function anaInit(){
 }
 function drawAna(n){
   const s=n%43200;
-  $('anaH').setAttribute('transform','rotate('+(s/120)+')');
-  $('anaM').setAttribute('transform','rotate('+((s%3600)/10)+')');
-  $('anaS').setAttribute('transform','rotate('+((s%60)*6)+')');
+  const rH='rotate('+(s/120)+')',rM='rotate('+((s%3600)/10)+')',rS='rotate('+((s%60)*6)+')';
+  [['anaH',rH],['anaHs',rH],['anaM',rM],['anaMs',rM],['anaS',rS],['anaSs',rS]].forEach(([id,r])=>$(id).setAttribute('transform',r));
   /* 日付: 放送の1日の始まり(5時)を引いてから、日本時間の日付にする */
   const d=new Date(nowMs()+JST-5*3600000);
   const t=(d.getUTCMonth()+1)+'/'+d.getUTCDate()+'('+WD[d.getUTCDay()]+')';
