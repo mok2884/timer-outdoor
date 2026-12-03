@@ -243,7 +243,12 @@ function drawView(n){
     const e=document.createElement('div');e.className='r'+(i===0?' nx':'');
     const c=(cl,tx)=>{const d=document.createElement('span');d.className=cl;d.textContent=tx;e.appendChild(d)};
     c('mk '+r.c,r.mk);c('tm',fmt(r.t));
-    if(r.f)c(r.c+' sp2',r.lb);else{c(r.c,r.lb);c('x',r.d!=null?rem(r.d):'')}
+    if(r.f)c(r.c+' sp2',r.lb);
+    else{c(r.c,r.lb);
+      /* 曲入り: 曲尺の数字の前に「曲尺」(こはく色) */
+      const d=document.createElement('span');d.className='x';
+      if(r.d!=null){const l=document.createElement('span');l.className='cS';l.style.cssText='font-size:.8em;margin-right:6px';l.textContent='曲尺';d.append(l,rem(r.d))}
+      e.appendChild(d)}
     c('rm',rem(r.t-n));
     (i===0?N:L).appendChild(e);
   });
