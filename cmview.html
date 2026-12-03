@@ -46,6 +46,12 @@ body{margin:0;font-family:Roboto,"Hiragino Kaku Gothic ProN","Yu Gothic",Meiryo,
 #unl{position:absolute;top:2px;right:10px;display:none;font-size:11px;font-weight:700;color:#fff;border:1px solid #fff;border-radius:4px;padding:0 6px;line-height:16px}
 
 /* PIN ボタン(パソコンの Chrome / Edge のときだけ出る) */
+/* 現場戻り: 画面のいちばん下に、一覧の上にのせて出す(タイマーの親機で入れた「戻り」)。戻りがないときは出さない */
+#bk{position:fixed;left:50%;bottom:12px;transform-origin:bottom center;display:none;background:#0b1220;border:3px solid #d9d9d9;border-radius:16px;padding:10px 16px 12px;box-shadow:0 -14px 24px #080d16;font-variant-numeric:tabular-nums;z-index:3;box-sizing:border-box}
+#bk .lb{font-size:27px;font-weight:500;color:#FFF02A;margin-bottom:2px}
+#bk .tr{display:flex;justify-content:space-between;align-items:baseline}
+#bk .tm{font-size:27px;font-weight:400;color:#e2e8f0}
+#bk .rm{font-size:45px;font-weight:500;color:#FFF02A}
 #pinBtn{position:fixed;top:6px;left:6px;display:none;background:#1e293b;border:1px solid #334155;color:#94a3b8;border-radius:4px;padding:3px 5px;line-height:0;cursor:pointer;z-index:5}
 #pinBtn.on{background:#475569;color:#fff}
 #pinBtn svg{width:20px;height:20px}
@@ -63,6 +69,7 @@ body{margin:0;font-family:Roboto,"Hiragino Kaku Gothic ProN","Yu Gothic",Meiryo,
   <div id="cueSlot"></div>
   <div id="list"></div>
 </div>
+<div id="bk"><div class="lb">現場戻り</div><div class="tr"><span class="tm" id="bkT"></span><span class="rm" id="bkR"></span></div></div>
 <script type="module">
 import{initializeApp}from"https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import{getDatabase,ref,onValue}from"https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
@@ -226,6 +233,24 @@ function draw(){
   const ts=t==null?-1:Math.floor(t);
   if(ts!==lastBlink){lastBlink=ts;if(ts>=0&&T.running)blink()}
   drawList(t);
+  drawBack(t);
+}
+/* ===== 現場戻り: タイマーの CUE(一覧 cueq と、今の1本 cue)から、いちばん近い「現場戻り」を出す。読むだけ ===== */
+let CQ={},CU=null;
+onValue(R('cueq'),s=>{CQ=s.val()||{}},()=>{});
+onValue(R('cue'),s=>{CU=s.val()},()=>{});
+function drawBack(t){
+  const bk=document.getElementById('bk');
+  let nx=null;
+  if(t!=null&&!pipWin){
+    const now=Math.floor(t);
+    [CU,...Object.values(CQ)].forEach(c=>{if(c&&c.label==='現場戻り'&&typeof c.target==='number'&&c.target>now&&(!nx||c.target<nx.target))nx=c});
+  }
+  if(!nx){if(bk.style.display!=='none')bk.style.display='none';return}
+  const r=nx.target-Math.floor(t);
+  document.getElementById('bkT').textContent=fmt(nx.target);
+  document.getElementById('bkR').textContent=(r>=3600?Math.floor(r/3600)+':':'')+p2(Math.floor(r%3600/60))+':'+p2(r%60);
+  if(bk.style.display!=='block'){bk.style.display='block';fit()}
 }
 function drawList(t){
   /* まだ終わっていない行(最大10) */
@@ -255,6 +280,9 @@ function fit(){
   const W=pipWin?pipWin.innerWidth:innerWidth;
   const s=Math.min(W*.96/app.offsetWidth,pipWin?4:2);
   if(s>0)app.style.transform='translateX(-50%) scale('+s+')';
+  /* 現場戻りの枠も、同じ倍率で、一覧と同じ幅にする */
+  const bk=document.getElementById('bk');
+  if(bk&&s>0){bk.style.width=(app.offsetWidth-20)+'px';bk.style.transform='translateX(-50%) scale('+s+')'}
 }
 addEventListener('resize',fit);
 addEventListener('load',fit);
