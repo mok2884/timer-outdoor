@@ -35,6 +35,10 @@ button{font-family:Roboto,sans-serif;cursor:pointer}
 .r .x{color:#fff}
 .r .rm{text-align:right;color:#1f2937}
 .r.nx{background:rgba(255,255,255,.12);height:44px;font-size:22px}
+/* 確定: 2行目からは時刻と同じグレー。ネクストの行は、時刻も確定も白 */
+.r .cF{color:#cbd5e1}
+.r.nx .tm,.r.nx .cF{color:#ffffff}
+.r .sp2{grid-column:span 2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .r.nx .rm{color:#7ee8c8;font-size:32px;font-weight:900}
 /* ネクストの行は固定。その下(2行目から)がスクロールする */
 #nxw{flex:none}
@@ -62,6 +66,13 @@ button{font-family:Roboto,sans-serif;cursor:pointer}
 .li .x{color:#fff}
 .li .ak{color:#64748b;font-size:13px}
 .li .rm{text-align:right;color:#475569}
+.li .cF{color:#cbd5e1}
+.li.nx .tm,.li.nx .cF{color:#ffffff}
+/* 確定の行は、名前を書きかえられる(空なら「確定」) */
+.li .nm{grid-column:span 2;background:transparent;border:1px solid transparent;border-radius:4px;color:inherit;font:inherit;padding:2px 4px;min-width:0}
+.li .nm:hover{border-color:#334155}
+.li .nm:focus{outline:none;border-color:#64748b;background:#0f172a}
+.li .nm::placeholder{color:inherit;opacity:1}
 .li.nx{background:rgba(255,255,255,.1)}
 .li.nx .rm{color:#7ee8c8}
 .li button{background:#1e293b;color:#cbd5e1;border:none;border-radius:4px;font-size:13px;padding:3px 0}
@@ -221,7 +232,7 @@ function drawView(n){
   const rows=[];
   items().forEach(x=>{
     if(x.k==='S'){rows.push({mk:'M',lb:'曲入り',c:'cS',t:x.t,d:endOf(x)-x.t});rows.push({mk:'',lb:'曲明け',c:'cS',t:endOf(x)})}
-    else{const K=KD[x.k]||KD.F;rows.push({mk:K[0],lb:K[1],c:K[2],t:x.t})}
+    else{const K=KD[x.k]||KD.F;rows.push({mk:K[0],lb:x.k==='F'&&x.n?x.n:K[1],c:K[2],t:x.t,f:x.k==='F'})}
   });
   const fut=rows.filter(r=>r.t>n).sort((a,b)=>a.t-b.t);
   const sig=fut.map(r=>r.lb+r.t+'/'+(r.t-n)).join();
@@ -231,7 +242,9 @@ function drawView(n){
   fut.forEach((r,i)=>{
     const e=document.createElement('div');e.className='r'+(i===0?' nx':'');
     const c=(cl,tx)=>{const d=document.createElement('span');d.className=cl;d.textContent=tx;e.appendChild(d)};
-    c('mk '+r.c,r.mk);c('tm',fmt(r.t));c(r.c,r.lb);c('x',r.d!=null?rem(r.d):'');c('rm',rem(r.t-n));
+    c('mk '+r.c,r.mk);c('tm',fmt(r.t));
+    if(r.f)c(r.c+' sp2',r.lb);else{c(r.c,r.lb);c('x',r.d!=null?rem(r.d):'')}
+    c('rm',rem(r.t-n));
     (i===0?N:L).appendChild(e);
   });
   L.scrollTop=st;
@@ -255,22 +268,38 @@ let lastI=null;
 const parse=v=>{v=v.replace(/\D/g,'').slice(0,6);if(!v)return null;v=v.padStart(6,'0');let s=v.slice(0,2)*3600+v.slice(2,4)*60+v.slice(4,6)*1;if(s<5*3600)s+=DAY;return s};
 function drawInput(n){
   const it=items().filter(x=>endOf(x)>n);
-  const nxT=it.length?Math.min(...it.map(x=>x.t>n?x.t:endOf(x))):null;
-  const sig=it.map(x=>x.id+'/'+((x.t>n?x.t:endOf(x))-n)).join();
-  if(sig===lastI)return;lastI=sig;
-  const L=$('pl'),st=L.scrollTop;L.textContent='';
-  if(!it.length){const e=document.createElement('div');e.style.cssText='color:#475569;padding:14px 6px';e.textContent='(まだ入っていません)';L.appendChild(e);return}
-  it.forEach(x=>{
-    const K=KD[x.k]||KD.F,tg=x.t>n?x.t:endOf(x);
-    const r=document.createElement('div');r.className='li'+(tg===nxT?' nx':'');
-    const c=(cl,tx)=>{const d=document.createElement('span');d.className=cl;d.textContent=tx;r.appendChild(d);return d};
-    c('mk '+K[2],K[0]);c('tm',fmt(x.t));c(K[2],K[1]);
-    const w=c('','');if(x.k==='S'){const a=document.createElement('span');a.className='x';a.textContent=rem(endOf(x)-x.t);const b=document.createElement('span');b.className='ak';b.textContent=' 明け '+fmt(endOf(x));w.append(a,b)}
-    c('rm',rem(tg-n));
-    const b=document.createElement('button');b.textContent='✕';b.onclick=()=>set(R('my/'+x.id),null).catch(()=>{});r.appendChild(b);
-    L.appendChild(r);
-  });
-  L.scrollTop=st;
+  const tgt=x=>x.t>n?x.t:endOf(x);
+  const nxT=it.length?Math.min(...it.map(tgt)):null;
+  const L=$('pl');
+  const editing=L.contains(document.activeElement)&&document.activeElement.tagName==='INPUT';
+  const sig=it.map(x=>x.id+(tgt(x)===nxT?'*':'')+(x.n||'')).join();
+  if(sig!==lastI&&!editing){
+    lastI=sig;const st=L.scrollTop;L.textContent='';
+    if(!it.length){const e=document.createElement('div');e.style.cssText='color:#475569;padding:14px 6px';e.textContent='(まだ入っていません)';L.appendChild(e);return}
+    it.forEach(x=>{
+      const K=KD[x.k]||KD.F;
+      const r=document.createElement('div');r.className='li'+(tgt(x)===nxT?' nx':'');r.dataset.id=x.id;
+      const c=(cl,tx)=>{const d=document.createElement('span');d.className=cl;d.textContent=tx;r.appendChild(d);return d};
+      c('mk '+K[2],K[0]);c('tm',fmt(x.t));
+      if(x.k==='F'){
+        const m=document.createElement('input');m.className='nm cF';m.maxLength=20;m.placeholder='確定';m.value=x.n||'';m.autocomplete='off';
+        const save=()=>{const v=m.value.trim();if(v===(x.n||''))return;set(R('my/'+x.id+'/n'),v||null).catch(e=>{$('err').textContent='保存できません: '+(e.code||e.message)})};
+        m.addEventListener('change',save);
+        m.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();m.blur()}else if(e.key==='Escape'){m.value=x.n||'';m.blur()}});
+        r.appendChild(m);
+      }else{
+        c(K[2],K[1]);
+        const w=c('','');if(x.k==='S'){const a=document.createElement('span');a.className='x';a.textContent=rem(endOf(x)-x.t);const b=document.createElement('span');b.className='ak';b.textContent=' 明け '+fmt(endOf(x));w.append(a,b)}
+      }
+      c('rm','');
+      const b=document.createElement('button');b.textContent='✕';b.onclick=()=>set(R('my/'+x.id),null).catch(()=>{});r.appendChild(b);
+      L.appendChild(r);
+    });
+    L.scrollTop=st;
+  }
+  /* 残りは、毎回その場で書きかえる */
+  const byId={};it.forEach(x=>byId[x.id]=x);
+  L.querySelectorAll('.li').forEach(r=>{const x=byId[r.dataset.id];const e=r.querySelector('.rm');if(e)e.textContent=x?rem(tgt(x)-n):''});
 }
 function bad(id,msg){$(id).classList.add('bad');$('err').textContent=msg||''}
 function add(k){
