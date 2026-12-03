@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#080d16">
+<title>進行表</title>
+<!-- 自分用の進行表。?role=input が入力機(パソコン)、何もつけないと子機(スマホ横画面・見るだけ)。
+     時刻はいつも時計の時刻(放送の 5:00:00〜28:59:59、サーバーに合わせた時計)。タイマーとは関係なく動く。
+     データは rooms/<room>/my に置く(タイマー・CUE・CM進行とは別の置き場所) -->
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;700;900&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<style>
+html{overflow:hidden}
+body{margin:0;background:#080d16;color:#e2e8f0;font-family:Roboto,sans-serif;height:100vh;overflow:hidden;overscroll-behavior:none}
+*{touch-action:manipulation}
+button{font-family:Roboto,sans-serif;cursor:pointer}
+.box{display:flex;justify-content:center;background:#000;border:3px solid #d9d9d9;border-radius:.114em;padding:.3em .42em;box-shadow:0 0 .0732em rgba(217,217,217,.8);width:max-content}
+.box svg{display:block;height:.7485em;width:auto;overflow:visible}
+/* 色(子機と入力機で同じ) */
+.cF{color:#ffffff}.cC{color:#e8827a}.cS{color:#d9b46a}
+#st{font-size:13px;font-weight:700;color:#ef4444}
+
+/* ===== 子機(スマホ横画面) ===== 640×300 の画面を作って、画面いっぱいに拡大する */
+#vw{display:none;position:absolute;left:50%;top:50%;width:640px;height:300px;transform-origin:center;padding:10px 22px;box-sizing:border-box;flex-direction:column}
+.v #vw{display:flex}
+#vTop{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px}
+#vTop .box{font-size:58px}
+#vR{display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+#up{display:none;background:#1e293b;color:#cbd5e1;border:1px solid #475569;border-radius:8px;padding:8px 14px;font-size:15px;font-weight:700}
+#lst{flex:1;min-height:0;overflow-y:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;touch-action:pan-y}
+#lst::-webkit-scrollbar{display:none}
+.r{display:grid;grid-template-columns:26px 100px 96px minmax(0,1fr) 110px;align-items:center;height:36px;font-size:19px;font-weight:700;padding:0 8px;border-radius:6px}
+.r .mk{font-weight:900;text-align:center}
+.r .tm{color:#cbd5e1}
+.r .x{color:#fff}
+.r .rm{text-align:right;color:#1f2937}
+.r.nx{background:rgba(255,255,255,.12);height:44px;font-size:22px}
+.r.nx .rm{color:#7ee8c8;font-size:32px;font-weight:900}
+.empty{color:#475569;text-align:center;padding:30px 0;font-size:18px}
+#tap{position:fixed;inset:0;background:rgba(15,23,42,.8);display:none;justify-content:center;align-items:center;z-index:99;color:#fff;font-size:30px;font-weight:700}
+
+/* ===== 入力機(パソコン) ===== */
+#iw{display:none;max-width:660px;margin:0 auto;padding:16px;box-sizing:border-box;height:100vh;flex-direction:column}
+.i #iw{display:flex}
+#iTop{display:flex;justify-content:center;align-items:center;gap:12px;margin-bottom:14px}
+#iTop .box{font-size:56px}
+.in{background:#0f172a;color:#e2e8f0;border:1px solid #475569;border-radius:8px;padding:8px 10px;font-family:Roboto,sans-serif;font-weight:700;font-size:22px;width:118px;letter-spacing:.04em}
+.in.bad{border-color:#ef4444;background:#3a1010}
+.row{display:flex;gap:8px;align-items:center;margin-bottom:10px}
+.lb{font-size:13px;color:#94a3b8}
+.pre{font-size:17px;color:#94a3b8;font-weight:700;min-width:80px}
+.kb{background:#334155;border:none;border-radius:8px;padding:10px 18px;font-size:17px;font-weight:900}
+#err{font-size:13px;color:#fca5a5}
+#pl{flex:1;min-height:0;overflow-y:auto;border-top:1px solid #1e293b}
+.li{display:grid;grid-template-columns:22px 92px 74px minmax(0,1fr) 84px 36px;gap:6px;align-items:center;height:36px;padding:0 6px;border-bottom:1px solid #1e293b;font-size:16px;font-weight:700}
+.li .mk{font-weight:900;text-align:center}
+.li .tm{color:#cbd5e1}
+.li .x{color:#fff}
+.li .ak{color:#64748b;font-size:13px}
+.li .rm{text-align:right;color:#475569}
+.li.nx{background:rgba(255,255,255,.1)}
+.li.nx .rm{color:#7ee8c8}
+.li button{background:#1e293b;color:#cbd5e1;border:none;border-radius:4px;font-size:13px;padding:3px 0}
+#all{position:relative;overflow:hidden;align-self:flex-start;margin-top:12px;background:#3f1d24;color:#fca5a5;border:none;border-radius:8px;padding:8px 14px;font-size:13px;font-weight:700;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#all .af{position:absolute;left:0;top:0;bottom:0;width:0;background:rgba(255,255,255,.25)}
+#all span{position:relative}
+</style>
+</head>
+<body>
+<div id="tap">TAP HERE</div>
+
+<div id="vw">
+ <div id="vTop"><div class="box" id="vClk"></div><div id="vR"><span id="vSt"></span><button id="up">↑ 先頭へ</button></div></div>
+ <div id="lst"></div>
+</div>
+
+<div id="iw">
+ <div id="iTop"><div class="box" id="iClk"></div><span id="iSt"></span></div>
+ <div class="row"><span class="lb">時刻</span><input class="in" id="t" inputmode="numeric" placeholder="hhmmss" maxlength="6" autocomplete="off"><span class="pre" id="tP">--:--:--</span>
+  <span class="lb">曲明け</span><input class="in" id="e" inputmode="numeric" placeholder="hhmmss" maxlength="6" autocomplete="off"><span class="pre" id="eP">--:--:--</span></div>
+ <div class="row"><button class="kb cF" data-k="F">確定</button><button class="kb cC" data-k="C">Q CM</button><button class="kb cS" data-k="S">曲入り</button><span id="err"></span></div>
+ <div id="pl"></div>
+ <button id="all"><div class="af"></div><span>全部消す(長押し)</span></button>
+</div>
+
+<video id="keep" muted loop playsinline width="1" height="1" style="position:fixed;left:0;top:0;opacity:0;pointer-events:none"><source src="https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4" type="video/mp4"></video>
+<script type="module">
+import{initializeApp}from"https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+import{getDatabase,ref,onValue,set}from"https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
+const db=getDatabase(initializeApp({
+  apiKey:"AIzaSyBxjNwnUhrCtYa0Tlr0mnbRm3-3i7CZFX0",
+  authDomain:"broadcast-timer-da325.firebaseapp.com",
+  databaseURL:"https://broadcast-timer-da325-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId:"broadcast-timer-da325",
+  storageBucket:"broadcast-timer-da325.firebasestorage.app",
+  messagingSenderId:"937331375256",
+  appId:"1:937331375256:web:4d18dfd3c89744057d64ed"
+}));
+const P=new URLSearchParams(location.search);
+const ROOM='rooms/'+(P.get('room')||'tmr-8f3kQ2xZ7vLm').replace(/[.#$\[\]\/]/g,'');
+let did;try{did=localStorage.getItem('did');if(!did){did=Math.random().toString(36).slice(2,10);localStorage.setItem('did',did)}}catch(e){did=Math.random().toString(36).slice(2,10)}
+const R=p=>ref(db,ROOM+'/'+p);
+const $=id=>document.getElementById(id);
+const isIn=P.get('role')==='input';
+document.body.className=isIn?'i':'v';
+const p2=n=>String(n).padStart(2,'0');
+const fmt=t=>p2(Math.floor(t/3600))+':'+p2(Math.floor(t%3600/60))+':'+p2(t%60);
+const rem=t=>(t>=3600?Math.floor(t/3600)+':':'')+p2(Math.floor(t%3600/60))+':'+p2(t%60);
+
+/* ===== 7セグの数字(自作。外部フォントは使わない) =====
+   見た目の調整は、この SEG の数字を変えるだけでできる */
+const SEG={
+  h:100,       /* 数字の縦の長さ(横幅は56のまま) */
+  T:9.5,       /* 線の太さ */
+  cut:3.5,    /* 縦線の外側の角を落とす量 */
+  gap:33,       /* 数字の間(2桁の中) */
+  pg:94,      /* 2桁ごとの間(コロンのある所) */
+  sk:5,       /* 傾き(度) */
+  G:2,      /* 棒と棒のすき間 */
+  mu:0,       /* むら(%)。線ごとの明るさの差(0で全部同じ明るさ) */
+  dEdge:'#f00f0f',dMid:'#ff5b4d', /* 数字の色(線の端/真ん中) */
+  dW:40,      /* 光る幅(%)。真ん中の明るい部分の広さ */
+  cr:10.5,       /* コロンの大きさ */
+  cs:54,      /* コロンの縦の間 */
+  cy:3,       /* コロンの上下の位置(マイナスで上へ) */
+  cCol:'#b1072a', /* コロンの色 */
+  cHi:'#d14452',  /* コロンの玉の真ん中 */
+  cLo:'#78051c',  /* コロンの玉のふち */
+  cGlow:6.25,  /* コロンのにじみの広がり(ぼかしは使わない) */
+  cHalo:.5,  /* コロンのにじみの濃さ(0でにじみなし) */
+  cOff:.2     /* コロンが消えているときの濃さ */
+};
+function seg7(box){
+  const NS='http://www.w3.org/2000/svg',W=56,H=SEG.h,G=SEG.G,M=H/2,T=SEG.T;
+  /* 縦線は外側の角を少し斜めに落とし、横線は台形。縦線と横線は1本の直線の切れ目で合わさる */
+  const P=SEG.cut,D=G*Math.hypot(T-P,T)/T,fx=q=>q.map(([x,y])=>[W-x,y]),fy=q=>q.map(([x,y])=>[x,H-y]);
+  const F=[[0,P],[P,0],[T,T],[T,M-T/2-G],[0,M-G]],A=[[P+D,0],[W-P-D,0],[W-T-D,T],[T+D,T]];
+  const S={a:A,d:fy(A),f:F,b:fx(F),e:fy(F),c:fx(fy(F)),
+    g:[[G,M],[T+G,M-T/2],[W-T-G,M-T/2],[W-G,M],[W-T-G,M+T/2],[T+G,M+T/2]]};
+  const MAP={0:'abcdef',1:'bc',2:'abged',3:'abgcd',4:'fgbc',5:'afgcd',6:'afgedc',7:'abc',8:'abcdefg',9:'abcdfg'};
+  const xs=[],cx=[];let x=0;
+  for(let i=0;i<3;i++){xs.push(x,x+W+SEG.gap);x+=W*2+SEG.gap;if(i<2){cx.push(x+SEG.pg/2);x+=SEG.pg}}
+  const off=Math.tan(SEG.sk*Math.PI/180)*H;
+  const svg=document.createElementNS(NS,'svg');
+  svg.setAttribute('viewBox','-6 -8 '+(x+off+12)+' '+(H+16));svg.setAttribute('aria-hidden','true');
+  const p1=(0.5-SEG.dW/200).toFixed(3),p2=(0.5+SEG.dW/200).toFixed(3);
+  const grad=(id,v)=>'<linearGradient id="'+id+'" x1="0" y1="0" x2="'+(v?0:1)+'" y2="'+(v?1:0)+'"><stop offset="0" stop-color="'+SEG.dEdge+'"/><stop offset="'+p1+'" stop-color="'+SEG.dMid+'"/><stop offset="'+p2+'" stop-color="'+SEG.dMid+'"/><stop offset="1" stop-color="'+SEG.dEdge+'"/></linearGradient>';
+  svg.innerHTML='<defs>'+grad('sgH',0)+grad('sgV',1)+
+    '<radialGradient id="sgD" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="'+SEG.cHi+'"/><stop offset=".55" stop-color="'+SEG.cCol+'"/><stop offset="1" stop-color="'+SEG.cLo+'"/></radialGradient>'+
+    '<radialGradient id="sgR"><stop offset="0" stop-color="'+SEG.cCol+'" stop-opacity="'+SEG.cHalo+'"/><stop offset=".45" stop-color="'+SEG.cCol+'" stop-opacity="'+(SEG.cHalo*.45)+'"/><stop offset="1" stop-color="'+SEG.cCol+'" stop-opacity="0"/></radialGradient></defs>';
+  let seed=7;const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647};
+  const digs=xs.map(x0=>{
+    const g=document.createElementNS(NS,'g');
+    g.setAttribute('transform','translate('+(x0+off)+',0) skewX(-'+SEG.sk+')');
+    const d={};
+    Object.entries(S).forEach(([k,pts])=>{const q=document.createElementNS(NS,'polygon');q.setAttribute('points',pts.map(z=>z.join(',')).join(' '));q.setAttribute('fill','url(#'+('agd'.includes(k)?'sgH':'sgV')+')');q.style.opacity=0;d[k]=[q,(1-SEG.mu/100+rnd()*SEG.mu/100).toFixed(3)];g.appendChild(q)});
+    svg.appendChild(g);return d;
+  });
+  const cols=cx.map(c0=>{
+    const g=document.createElementNS(NS,'g');
+    [M+SEG.cy-SEG.cs/2,M+SEG.cy+SEG.cs/2].forEach(y=>{
+      const h=document.createElementNS(NS,'circle');h.setAttribute('cx',c0+off/2);h.setAttribute('cy',y);h.setAttribute('r',SEG.cr+SEG.cGlow*2.4);h.setAttribute('fill','url(#sgR)');g.appendChild(h);
+      const c=document.createElementNS(NS,'circle');c.setAttribute('cx',c0+off/2);c.setAttribute('cy',y);c.setAttribute('r',SEG.cr);c.setAttribute('fill','url(#sgD)');g.appendChild(c)});
+    svg.appendChild(g);return g;
+  });
+  box.textContent='';box.appendChild(svg);
+  let last='';
+  return{
+    /* s は6文字の数字(例 "001234") */
+    set(s){if(s===last)return;last=s;digs.forEach((d,i)=>{const on=MAP[s[i]]||'';Object.entries(d).forEach(([k,[q,b]])=>{q.style.opacity=on.includes(k)?b:0})})},
+    colon(on){cols.forEach(g=>g.style.opacity=on?1:SEG.cOff)}
+  };
+}
+const SG=seg7($(isIn?'iClk':'vClk'));SG.set('000000');SG.colon(true);
+
+/* ===== 時計(サーバーに合わせる) =====
+   放送の1日: 5:00:00〜28:59:59。夜中の0時〜5時は 24時台〜28時台 */
+const DAY=86400,JST=9*3600000;
+let off=null,anchor=null,syncing=false,lastSync=0;
+const DBURL=db.app.options.databaseURL;
+const nowMs=()=>anchor?anchor.srv+(performance.now()-anchor.perf):Date.now()+(off||0);
+function bNow(){let s=Math.floor(((nowMs()+JST)%(DAY*1000))/1000);if(s<5*3600)s+=DAY;return s}
+onValue(ref(db,'.info/serverTimeOffset'),s=>{off=s.val()});
+let conn=false;
+onValue(ref(db,'.info/connected'),s=>{conn=!!s.val();$(isIn?'iSt':'vSt').textContent=conn?'':'UNLINK';if(conn)resync(true)});
+async function resync(force){
+  if(syncing||(!force&&performance.now()-lastSync<3000))return;
+  syncing=true;
+  try{
+    let best=null;
+    for(let i=0;i<3;i++){
+      const c=new AbortController(),to=setTimeout(()=>c.abort(),4000);
+      const t0=performance.now();
+      const r=await fetch(DBURL+'/'+ROOM+'/ping/'+did+'.json',{method:'PUT',body:'{".sv":"timestamp"}',signal:c.signal});
+      const S=await r.json();clearTimeout(to);
+      const t1=performance.now();
+      if(typeof S!=='number')throw new Error('bad');
+      const rtt=t1-t0;if(!best||rtt<best.rtt)best={rtt,srv:S+rtt/2,perf:t1};
+    }
+    if(best.rtt<1500)anchor=best;
+  }catch(e){}
+  syncing=false;lastSync=performance.now();
+}
+setInterval(()=>{if(!anchor||performance.now()-lastSync>60000)resync()},5000);
+
+/* ===== データ: rooms/<room>/my/<id> = {k:'F'確定|'C'Q CM|'S'曲, t:時刻(秒), e:曲明け(秒。曲だけ)} ===== */
+let D={};
+onValue(R('my'),s=>{D=s.val()||{};lastV=null;lastI=null;draw()},()=>{});
+const items=()=>Object.entries(D).filter(([k,v])=>v&&typeof v.t==='number').map(([id,v])=>({id,...v})).sort((a,b)=>a.t-b.t);
+const endOf=x=>x.k==='S'&&typeof x.e==='number'?x.e:x.t;
+const KD={F:['','確定','cF'],C:['Q','Q CM','cC'],S:['M','曲入り','cS']};
+
+/* ===== 子機 ===== */
+let lastV=null;
+function drawView(n){
+  const rows=[];
+  items().forEach(x=>{
+    if(x.k==='S'){rows.push({mk:'M',lb:'曲入り',c:'cS',t:x.t,d:endOf(x)-x.t});rows.push({mk:'',lb:'曲明け',c:'cS',t:endOf(x)})}
+    else{const K=KD[x.k]||KD.F;rows.push({mk:K[0],lb:K[1],c:K[2],t:x.t})}
+  });
+  const fut=rows.filter(r=>r.t>n).sort((a,b)=>a.t-b.t);
+  const sig=fut.map(r=>r.lb+r.t+'/'+(r.t-n)).join();
+  if(sig===lastV)return;lastV=sig;
+  const L=$('lst'),st=L.scrollTop;L.textContent='';
+  if(!fut.length){const e=document.createElement('div');e.className='empty';e.textContent='予定なし';L.appendChild(e);return}
+  fut.forEach((r,i)=>{
+    const e=document.createElement('div');e.className='r'+(i===0?' nx':'');
+    const c=(cl,tx)=>{const d=document.createElement('span');d.className=cl;d.textContent=tx;e.appendChild(d)};
+    c('mk '+r.c,r.mk);c('tm',fmt(r.t));c(r.c,r.lb);c('x',r.d!=null?rem(r.d):'');c('rm',rem(r.t-n));
+    L.appendChild(e);
+  });
+  L.scrollTop=st;
+}
+/* スクロール: 下に動かしている間は「先頭へ」を出す。20秒さわらなければ先頭に戻る */
+let backT=null;
+function scrolled(){
+  $('up').style.display=$('lst').scrollTop>4?'block':'none';
+  clearTimeout(backT);
+  if($('lst').scrollTop>4)backT=setTimeout(toTop,20000);
+}
+function toTop(){$('lst').scrollTo({top:0,behavior:'smooth'})}
+if(!isIn){
+  $('lst').addEventListener('scroll',scrolled,{passive:true});
+  $('lst').addEventListener('touchstart',scrolled,{passive:true});
+  $('up').onclick=toTop;
+}
+
+/* ===== 入力機 ===== */
+let lastI=null;
+const parse=v=>{v=v.replace(/\D/g,'').slice(0,6);if(!v)return null;v=v.padStart(6,'0');let s=v.slice(0,2)*3600+v.slice(2,4)*60+v.slice(4,6)*1;if(s<5*3600)s+=DAY;return s};
+function drawInput(n){
+  const it=items().filter(x=>endOf(x)>n);
+  const nxT=it.length?Math.min(...it.map(x=>x.t>n?x.t:endOf(x))):null;
+  const sig=it.map(x=>x.id+'/'+((x.t>n?x.t:endOf(x))-n)).join();
+  if(sig===lastI)return;lastI=sig;
+  const L=$('pl'),st=L.scrollTop;L.textContent='';
+  if(!it.length){const e=document.createElement('div');e.style.cssText='color:#475569;padding:14px 6px';e.textContent='(まだ入っていません)';L.appendChild(e);return}
+  it.forEach(x=>{
+    const K=KD[x.k]||KD.F,tg=x.t>n?x.t:endOf(x);
+    const r=document.createElement('div');r.className='li'+(tg===nxT?' nx':'');
+    const c=(cl,tx)=>{const d=document.createElement('span');d.className=cl;d.textContent=tx;r.appendChild(d);return d};
+    c('mk '+K[2],K[0]);c('tm',fmt(x.t));c(K[2],K[1]);
+    const w=c('','');if(x.k==='S'){const a=document.createElement('span');a.className='x';a.textContent=rem(endOf(x)-x.t);const b=document.createElement('span');b.className='ak';b.textContent=' 明け '+fmt(endOf(x));w.append(a,b)}
+    c('rm',rem(tg-n));
+    const b=document.createElement('button');b.textContent='✕';b.onclick=()=>set(R('my/'+x.id),null).catch(()=>{});r.appendChild(b);
+    L.appendChild(r);
+  });
+  L.scrollTop=st;
+}
+function bad(id,msg){$(id).classList.add('bad');$('err').textContent=msg||''}
+function add(k){
+  $('err').textContent='';['t','e'].forEach(i=>$(i).classList.remove('bad'));
+  if(off===null&&!anchor)return;
+  const n=bNow(),t=parse($('t').value);
+  if(t==null){bad('t','時刻を入れてください');return}
+  if(t<=n){bad('t','過ぎた時刻です');return}
+  const o={k,t};
+  if(k==='S'){
+    const e=parse($('e').value);
+    if(e==null){bad('e','曲明け時間を入れてください');return}
+    if(e<=t){bad('e','曲明けが曲入りより前です');return}
+    o.e=e;
+  }
+  set(R('my/m'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)),o)
+    .then(()=>{$('t').value='';$('e').value='';pre();$('t').focus()})
+    .catch(e=>{$('err').textContent='保存できません: '+(e.code||e.message)});
+}
+function pre(){['t','e'].forEach(i=>{const v=parse($(i).value);$(i+'P').textContent=v==null?'--:--:--':fmt(v);$(i).classList.remove('bad')});$('err').textContent=''}
+if(isIn){
+  ['t','e'].forEach(i=>$(i).addEventListener('input',()=>{$(i).value=$(i).value.replace(/\D/g,'');pre()}));
+  document.querySelectorAll('.kb').forEach(b=>b.onclick=()=>add(b.dataset.k));
+  /* 全部消す: 1秒長押し */
+  const A=$('all'),f=A.querySelector('.af');let h=null;
+  const rel=()=>{clearTimeout(h);f.style.transition='none';f.style.width='0'};
+  A.addEventListener('pointerdown',e=>{e.preventDefault();try{A.setPointerCapture(e.pointerId)}catch(_){}f.style.transition='width 1s linear';f.style.width='100%';h=setTimeout(()=>{rel();set(R('my'),null).catch(()=>{})},1000)});
+  ['pointerup','pointercancel','lostpointercapture'].forEach(t=>A.addEventListener(t,rel));
+  A.addEventListener('contextmenu',e=>e.preventDefault());
+}
+/* 片づけ(入力機だけ): 1時間以上前に終わったものを消す。朝5時をまたいだら、前の日の24時台以降のものを消す */
+function tidy(n){
+  items().forEach(x=>{if(endOf(x)<n-3600||(n<6*3600&&x.t>=DAY))set(R('my/'+x.id),null).catch(()=>{})});
+}
+
+/* ===== 毎回の表示 ===== */
+let lastS='',tc=0;
+function draw(){
+  if(off===null&&!anchor)return;
+  const n=bNow(),x=fmt(n%360000).replace(/:/g,'');
+  if(x!==lastS){lastS=x;SG.set(x);SG.colon(true);setTimeout(()=>SG.colon(false),500)}
+  if(isIn){drawInput(n);if(++tc%50===0)tidy(n)}else drawView(n);
+}
+setInterval(draw,100);
+
+/* 子機: 画面に合わせて拡大。画面が寝ないようにする */
+function fit(){if(isIn)return;const k=Math.min(innerWidth/640,innerHeight/300);$('vw').style.transform='translate(-50%,-50%) scale('+k+')'}
+addEventListener('resize',fit);fit();
+let wl=null;
+async function awake(){try{if('wakeLock' in navigator&&!wl){wl=await navigator.wakeLock.request('screen');wl.addEventListener('release',()=>{wl=null})}}catch(e){}}
+const keep=$('keep');const keepPlay=()=>{try{const p=keep.play();if(p&&p.catch)p.catch(()=>{})}catch(e){}};
+if(!isIn){
+  $('tap').style.display='flex';
+  $('tap').onclick=()=>{$('tap').style.display='none';awake();keepPlay()};
+  setInterval(()=>{if(document.visibilityState==='visible'){awake();if(keep.paused)keepPlay()}},5000);
+}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){if(!isIn)awake();resync(true)}});
+</script>
+</body>
+</html>
