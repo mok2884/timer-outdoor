@@ -32,7 +32,8 @@ button{font-family:inherit;cursor:pointer}
 /* アナログ時計: 四角い文字盤。暗いふちと細い線、7セグと同じうっすらした光(枠の影で付ける。ぼかしは使わない) */
 #aw{flex:none;width:88px;height:88px;align-self:center;box-sizing:border-box;border:3px solid #292524;border-radius:10px;overflow:hidden;box-shadow:0 0 0 .8px #57534e,0 0 4.7px rgba(217,217,217,.8)}
 #ana{display:block;width:100%;height:100%}
-#up{display:none;background:#1e293b;color:#cbd5e1;border:1px solid #475569;border-radius:8px;padding:8px 14px;font-size:15px;font-weight:700}
+/* 「▲ NOW」: 小さめ。出ていないときも場所はあけておく(上の段の高さが変わらないように) */
+#up{display:block;visibility:hidden;background:#1e293b;color:#cbd5e1;border:1px solid #475569;border-radius:6px;padding:3px 10px;font-size:13px;font-weight:700;letter-spacing:.04em}
 #lst{flex:1;min-height:0;overflow-y:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;touch-action:pan-y pinch-zoom}
 #lst::-webkit-scrollbar{display:none}
 .r{display:grid;grid-template-columns:36px 134px 100px minmax(0,1fr) 104px;align-items:center;height:34px;font-size:19px;font-weight:500;padding:0 8px;border-radius:6px}
@@ -93,7 +94,7 @@ button{font-family:inherit;cursor:pointer}
 <div id="tap">TAP HERE</div>
 
 <div id="vw">
- <div id="vTop"><div class="box" id="vClk"></div><div id="vR"><div id="vDate"></div><span id="vSt"></span><button id="up">↑ 先頭へ</button></div><div id="aw"><svg id="ana" viewBox="-46 -46 92 92" aria-hidden="true"></svg></div></div>
+ <div id="vTop"><div class="box" id="vClk"></div><div id="vR"><div id="vDate"></div><span id="vSt"></span><button id="up">▲ NOW</button></div><div id="aw"><svg id="ana" viewBox="-46 -46 92 92" aria-hidden="true"></svg></div></div>
  <div id="nxw"></div>
  <div id="lst"></div>
 </div>
@@ -276,7 +277,7 @@ let backT=null;
 /* 指やホイールでさわったときだけ、20秒を数え直す(行が消えて位置が動いたときは数え直さない) */
 function scrolled(){
   const down=$('lst').scrollTop>4;
-  $('up').style.display=down?'block':'none';
+  $('up').style.visibility=down?'visible':'hidden';
   if(!down){clearTimeout(backT);backT=null}
   else if(!backT)backT=setTimeout(toTop,20000);
 }
