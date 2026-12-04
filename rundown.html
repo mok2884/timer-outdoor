@@ -209,7 +209,8 @@ const PAPER={panel:'#2e2e30',on:'#e8613a',
   wallW:4,     /* 切り口(右下の壁)の幅 0〜10 */
   wallL:3,     /* 切り口の明るさ 0〜10 */
   T:9.5,G:3.4, /* 線の太さ・棒のすき間 */
-  cr:9         /* コロンの大きさ */
+  cr:9,        /* コロンの大きさ */
+  shutter:0.12 /* 数字が変わるときの動き(シャッター)の秒数。0 で動きなし */
 };
 function seg7Paper(box){
   const NS='http://www.w3.org/2000/svg',W=56,H=SEG.h,G=PAPER.G,M=H/2,T=PAPER.T,P=SEG.cut,D=G*Math.hypot(T-P,T)/T;
@@ -234,14 +235,32 @@ function seg7Paper(box){
     const c1=mk('clipPath',{id:'po_'+k});c1.appendChild(el(k));defs.appendChild(c1);
     const c2=mk('clipPath',{id:'pi_'+k});c2.appendChild(el(k,{transform:'translate('+(-ww)+','+(-ww*1.2)+')'}));defs.appendChild(c2);
   });
-  /* 1つの穴: 下から、切り口(壁)・影・奥の平らな紙 */
-  const hole=(parent,k)=>{
-    const g=mk('g',{'clip-path':'url(#po_'+k+')'});
-    const wall=el(k),shade=el(k),floor=el(k,{transform:'translate('+sw+','+(sw*1.2)+')'});
+  /* 1つの穴の中身(下から、切り口(壁)・影・奥の平らな紙)を、色 c で作る */
+  const stack=(k,c)=>{
+    const g=mk('g',{});
+    const wall=el(k,{fill:mix(c,PAPER.wallL*.05,255)}),shade=el(k,{fill:mix(c,PAPER.shadowK*.07,0)}),floor=el(k,{fill:c,transform:'translate('+sw+','+(sw*1.2)+')'});
     const sg=mk('g',{'clip-path':'url(#pi_'+k+')'});sg.appendChild(shade);
     const fg=mk('g',{'clip-path':'url(#pi_'+k+')'});fg.appendChild(floor);
-    g.append(wall,sg,fg);parent.appendChild(g);
-    return on=>{const c=on?PAPER.on:PAPER.panel;wall.setAttribute('fill',mix(c,PAPER.wallL*.05,255));shade.setAttribute('fill',mix(c,PAPER.shadowK*.07,0));floor.setAttribute('fill',c)};
+    g.append(wall,sg,fg);return g;
+  };
+  /* 1つの穴: 板の色の紙の上に、朱色の紙を重ねる。点くときは朱色の紙が上から下りてくる(シャッター)。消えるときは下へ巻き取られる */
+  const hole=(parent,k)=>{
+    const g=mk('g',{'clip-path':'url(#po_'+k+')'});
+    const onL=stack(k,PAPER.on);onL.style.transformBox='fill-box';onL.style.opacity=0;
+    g.append(stack(k,PAPER.panel),onL);parent.appendChild(g);
+    let cur=false;
+    return on=>{
+      if(on===cur)return;cur=on;
+      const t=PAPER.shutter;
+      if(!t){onL.style.transition='none';onL.style.transform='none';onL.style.opacity=on?1:0;return}
+      if(on){
+        onL.style.transition='none';onL.style.transformOrigin='top';onL.style.transform='scaleY(0)';onL.style.opacity=1;onL.getBoundingClientRect();
+        onL.style.transition='transform '+t+'s cubic-bezier(.3,.6,.4,1)';onL.style.transform='none';
+      }else{
+        onL.style.transition='none';onL.style.transformOrigin='bottom';onL.style.transform='none';onL.getBoundingClientRect();
+        onL.style.transition='transform '+t+'s cubic-bezier(.6,0,.7,.4)';onL.style.transform='scaleY(0)';
+      }
+    };
   };
   const digs=xs.map(x0=>{const g=mk('g',{transform:'translate('+(x0+off)+',0) skewX(-'+SEG.sk+')'});const d={};for(const k in S)d[k]=hole(g,k);svg.appendChild(g);return d});
   const cols=['o00','o01','o10','o11'].map(k=>hole(svg,k));
