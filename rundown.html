@@ -196,11 +196,11 @@ function seg7(box){
     colon(on){cols.forEach(g=>g.style.opacity=on?1:SEG.cOff)}
   };
 }
-if(!isIn)SEG.T=11;  /* 子機の時計だけ、7セグの線を少し太く */
 /* 子機の時計だけ、数字の角を少し丸める(同じ色の細い線でふちをなぞる。ぼかしは使わない)。
    なぞった分だけ線が太るので、すき間(G)をその分広げて、見た目のすき間は同じにする */
 const ROUND=1.4;
-if(!isIn)SEG.G=(SEG.G||1.8)+ROUND;
+/* 子機の時計の線の太さは、なぞった後で 11 になるように、なぞる分を引いておく */
+if(!isIn){SEG.T=11-ROUND;SEG.G=(SEG.G||1.8)+ROUND}
 const SG=seg7($(isIn?'iClk':'vClk'));
 if(!isIn)$('vClk').querySelectorAll('polygon').forEach(p=>{p.setAttribute('stroke',p.getAttribute('fill'));p.setAttribute('stroke-width',ROUND);p.setAttribute('stroke-linejoin','round')});SG.set('000000');SG.colon(true);
 
