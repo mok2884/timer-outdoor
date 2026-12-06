@@ -464,10 +464,22 @@ function anaInit(){
   /* 文字盤: ライトアイボリー。左上が少し明るく、ふちに向かって少し暗い */
   let h='<defs><radialGradient id="anaF" cx=".42" cy=".36" r=".8"><stop offset="0" stop-color="#efeadc"/><stop offset=".6" stop-color="#e9e2cf"/><stop offset="1" stop-color="#cac4b4"/></radialGradient></defs>'+
     '<rect x="-46" y="-46" width="92" height="92" fill="url(#anaF)"/>';
+  /* 12・3・6・9 は目盛りの代わりに数字。数字の外側の端が、文字盤の際から NG の所に来るように置く */
+  const NF=16,NG=3,NW=500;
+  const hh=NF*.36,hw=k=>NF*(k>9?.56:.29);
+  const NP={};
+  [12,3,6,9].forEach(k=>{const a=k*30*AR,sx=Math.sin(a),sy=-Math.cos(a);let b=0;
+    for(let r=10;r<46;r+=.25){if(Math.abs(sx*r)+hw(k)>46-NG||Math.abs(sy*r)+hh>46-NG)break;b=r}
+    NP[k]=[sx*b,sy*b]});
   for(let j=0;j<60;j++){
     const a=j*6*AR,hr=j%5===0,r1=hr?35.8:40.5,w=hr?2.24:.63,op=hr?.73:.61;
-    h+='<line x1="'+af(Math.sin(a)*r1)+'" y1="'+af(-Math.cos(a)*r1)+'" x2="'+af(Math.sin(a)*43)+'" y2="'+af(-Math.cos(a)*43)+'" stroke="#1c1917" stroke-width="'+w+'" stroke-opacity="'+op+'"/>';
+    if(hr&&j%15===0)continue;
+    const x2=Math.sin(a)*43,y2=-Math.cos(a)*43;
+    /* 数字のすぐ近くの細い目盛りは消す */
+    if(!hr&&Object.keys(NP).some(k=>Math.abs(x2-NP[k][0])<hw(+k)+2.2&&Math.abs(y2-NP[k][1])<hh+2.2))continue;
+    h+='<line x1="'+af(Math.sin(a)*r1)+'" y1="'+af(-Math.cos(a)*r1)+'" x2="'+af(x2)+'" y2="'+af(y2)+'" stroke="#1c1917" stroke-width="'+w+'" stroke-opacity="'+op+'"/>';
   }
+  for(const k in NP)h+='<text x="'+af(NP[k][0])+'" y="'+af(NP[k][1]+NF*.02)+'" font-size="'+NF+'" font-weight="'+NW+'" fill="#1c1917" fill-opacity=".85" text-anchor="middle" dominant-baseline="central" font-family="Roboto,Helvetica,Arial,sans-serif">'+k+'</text>';
   /* 針の影(少し右下にずらした薄い黒)。ぼかしは使わない */
   h+='<g transform="translate(2.2,2.86)" opacity=".32">'+
      '<line id="anaHs" x1="0" y1="6" x2="0" y2="-24" stroke="#000" stroke-width="5"/>'+
