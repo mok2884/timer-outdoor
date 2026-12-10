@@ -39,7 +39,11 @@ button{font-family:inherit;cursor:pointer}
 #aw{width:80px;height:80px;box-sizing:border-box;border:3px solid #292524;border-radius:10px;overflow:hidden;box-shadow:0 0 0 .8px #000,-1px -1px 0 .8px rgba(0,0,0,.5),1px 1px 0 .8px rgba(255,255,255,.16)}
 #ana{display:block;width:100%;height:100%}
 /* 「▲ NOW」: 小さめ。出ていないときも場所はあけておく(上の段の高さが変わらないように) */
-#up{display:block;visibility:hidden;background:#1e293b;color:#cbd5e1;border:1px solid #475569;border-radius:6px;padding:3px 10px;font-size:13px;font-weight:700;letter-spacing:.04em}
+/* 「いま」: 直前に終わった確定の名前。日付の下の空きの真ん中。スクロール中は「▲ NOW」がここにかぶさる */
+#vNow{flex:1;min-height:0;width:100%;position:relative;display:flex;align-items:center;justify-content:center}
+#vNm{max-width:100%;font-size:28px;font-weight:700;color:#cbd5e1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#vNm.no{color:#475569}
+#up{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);white-space:nowrap;display:block;visibility:hidden;background:#1e293b;color:#cbd5e1;border:1px solid #475569;border-radius:6px;padding:3px 10px;font-size:13px;font-weight:700;letter-spacing:.04em}
 #lst{flex:1;min-height:0;overflow-y:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;touch-action:pan-y pinch-zoom}
 #lst::-webkit-scrollbar{display:none}
 .r{display:grid;grid-template-columns:36px 134px 100px minmax(0,1fr) 104px;align-items:center;height:34px;font-size:19px;font-weight:500;padding:0 8px;border-radius:6px}
@@ -100,7 +104,7 @@ button{font-family:inherit;cursor:pointer}
 <div id="tap">TAP HERE</div>
 
 <div id="vw">
- <div id="vTop"><div class="th" id="thC"><div class="box" id="vClk"></div></div><div id="vR"><div id="vDate"></div><span id="vSt"></span><button id="up">▲ NOW</button></div><div class="th" id="thA"><div id="aw"><svg id="ana" viewBox="-46 -46 92 92" aria-hidden="true"></svg></div></div></div>
+ <div id="vTop"><div class="th" id="thC"><div class="box" id="vClk"></div></div><div id="vR"><div id="vDate"></div><span id="vSt"></span><div id="vNow"><span id="vNm"></span><button id="up">▲ NOW</button></div></div><div class="th" id="thA"><div id="aw"><svg id="ana" viewBox="-46 -46 92 92" aria-hidden="true"></svg></div></div></div>
  <div id="nxw"></div>
  <div id="lst"></div>
 </div>
@@ -321,6 +325,8 @@ let D={};
 onValue(R('my'),s=>{D=s.val()||{};lastV=null;lastI=null;draw()},()=>{});
 const items=()=>Object.entries(D).filter(([k,v])=>v&&typeof v.t==='number').map(([id,v])=>({id,...v,old:v.t<1e9,t:absT(v.t),e:typeof v.e==='number'?absT(v.e):undefined})).sort((a,b)=>a.t-b.t);
 const endOf=x=>x.k==='S'&&typeof x.e==='number'?x.e:x.t;
+/* 直前に終わった確定(なければ null) */
+const curF=n=>{let c=null;items().forEach(x=>{if(x.k==='F'&&x.t<=n)c=x});return c};
 const KD={F:['','確定','cF'],C:['Q','Q CM','cC'],S:['M','曲入り','cS']};
 
 /* ===== 子機 ===== */
@@ -331,6 +337,9 @@ function drawView(n){
     if(x.k==='S'){rows.push({mk:'M',lb:'曲入り',c:'cS',t:x.t,d:endOf(x)-x.t});rows.push({mk:'',lb:'曲明け',c:'cS',t:endOf(x)})}
     else{const K=KD[x.k]||KD.F;rows.push({mk:K[0],lb:x.k==='F'&&x.n?x.n:K[1],c:K[2],t:x.t,f:x.k==='F'})}
   });
+  /* いま: 直前に終わった確定(Q CM や曲では変わらない。次の確定の時刻で切り替わる) */
+  const cur=curF(n),nm=cur?(cur.n||'確定'):'—';
+  if($('vNm').textContent!==nm){$('vNm').textContent=nm;$('vNm').classList.toggle('no',!cur)}
   const fut=rows.filter(r=>r.t>n).sort((a,b)=>a.t-b.t);
   const sig=fut.map(r=>r.lb+r.t+'/'+(r.t-n)).join();
   if(sig===lastV)return;lastV=sig;
@@ -357,6 +366,7 @@ let backT=null;
 function scrolled(){
   const down=$('lst').scrollTop>4;
   $('up').style.visibility=down?'visible':'hidden';
+  $('vNm').style.visibility=down?'hidden':'visible';
   if(!down){clearTimeout(backT);backT=null}
   else if(!backT)backT=setTimeout(toTop,20000);
 }
@@ -446,7 +456,10 @@ if(isIn){
 }
 /* 片づけ(入力機だけ): 1時間以上前に終わったものを消す。朝5時をまたいだら、前の日の24時台以降のものを消す */
 function tidy(n){
+  const cur=curF(n);
   items().forEach(x=>{
+    /* 「いま」に出ている確定は、次の確定が来るまで消さない */
+    if(cur&&x.id===cur.id)return;
     /* 1時間以上前に終わったものを消す */
     if(endOf(x)<n-3600){set(R('my/'+x.id),null).catch(()=>{});return}
     /* 前の形(日付なし)のものは、日付つきに書きかえる */
