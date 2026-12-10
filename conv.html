@@ -24,20 +24,19 @@ h1{margin:0;font-size:20px;font-weight:700;color:#cbd5e1}
 .fl.off,.fl.off span:last-child{color:#64748b}
 .fl.bad,.fl.bad span:last-child{color:#fca5a5}
 #right{flex:1;min-width:420px;display:flex;flex-direction:column;gap:10px}
-#rbar{display:flex;align-items:center;gap:12px}
+#rbar{display:flex;align-items:center;gap:12px;justify-content:flex-end}
 #copy{margin-left:auto;padding:10px 22px}
 button:disabled{opacity:.45;cursor:default}
-.th,.tr{display:grid;grid-template-columns:50px 104px 104px 64px minmax(0,1fr) 150px;align-items:center;padding:0 8px}
+.th,.tr{display:grid;grid-template-columns:70px 104px 132px 64px minmax(0,1fr);align-items:center;padding:0 8px}
 .th{font-size:12px;color:#64748b;padding:0 15px}
 #tbl{background:#0f172a;border:1px solid #475569;border-radius:8px;padding:2px 6px 8px;min-height:120px}
 .gh{display:flex;gap:14px;padding:10px 8px 4px;font-size:13px;color:#94a3b8;border-bottom:1px solid #334155}
 .gh b{color:#cbd5e1}
 .tr{height:36px;border-bottom:1px solid #1e293b;font-size:16px;font-weight:700}
 .tr span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.tr .kS{color:#d9b46a}.tr .kF{color:#fff}.tr .te{color:#cbd5e1}
+.tr .kS{color:#d9b46a}.tr .kF{color:#7ee8c8}.tr .te{color:#cbd5e1}.tr .te.nx{color:#64748b}
 .tr .tl{color:#94a3b8;font-weight:500}.tr .tn{font-weight:500}
-.tr .tm{font-size:13px;font-weight:500;color:#64748b;text-align:right}
-.tr.bad{background:#3a1010}.tr.bad .te,.tr.bad .tm{color:#fca5a5}
+.tr.bad{background:#3a1010}.tr.bad .te{color:#fca5a5}
 .none{color:#475569;text-align:center;padding:24px 0;font-size:15px}
 #msg{font-size:13px;color:#7ee8c8}
 details{font-size:13px;color:#94a3b8}
@@ -55,8 +54,8 @@ summary{cursor:pointer}
    <div id="files"></div>
   </div>
   <div id="right">
-   <div id="rbar"><span class="lb">赤い行は、貼ったあと進行表の一覧で直す</span><span id="msg"></span><button id="copy" disabled>進行表用にコピー</button></div>
-   <div class="th"><span>種類</span><span>時刻</span><span>曲明け</span><span>長さ</span><span>曲名など</span><span style="text-align:right">メモ</span></div>
+   <div id="rbar"><span id="msg"></span><button id="copy" disabled>進行表用にコピー</button></div>
+   <div class="th"><span></span><span>時刻</span><span>曲明け(灰=次の行)</span><span>長さ</span><span>曲名</span></div>
    <div id="tbl"></div>
    <details><summary>コピーされる形を見る</summary><div id="out" class="pre"></div></details>
    <details><summary>読んだ文字を見る(困ったとき)</summary><div id="raw" class="pre"></div></details>
@@ -213,7 +212,7 @@ function draw(){
     if(!g.L.length){T.append(cell('div','none','曲・アナ尻なし'));continue}
     for(const x of [...g.L].sort((a,b)=>a.s-b.s)){
       const r=document.createElement('div');r.className='tr'+(x.bad?' bad':'');
-      r.append(cell('span',x.k==='S'?'kS':'kF',x.k==='S'?'曲':'確定'),cell('span','',x.t),cell('span','te',x.e),cell('span','tl',x.len),cell('span','tn',x.name),cell('span','tm',x.memo));
+      r.append(cell('span',x.k==='S'?'kS':'kF',x.k==='S'?'曲':'アナ尻'),cell('span','',x.t),cell('span','te'+(x.memo==='次の行まで'?' nx':''),x.e),cell('span','tl',x.len),cell('span','tn',x.k==='S'?x.name:''));
       T.append(r);
     }
   }

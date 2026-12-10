@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>変換</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#080d16;color:#e2e8f0;font-family:Roboto,'Noto Sans JP',sans-serif;font-variant-numeric:tabular-nums}
+button{font-family:inherit;cursor:pointer;background:#334155;color:#e2e8f0;border:none;border-radius:8px;padding:10px 18px;font-size:16px;font-weight:900}
+#wrap{padding:24px 28px;display:flex;flex-direction:column;gap:16px;min-height:100vh}
+#top{display:flex;align-items:center;gap:14px}
+h1{margin:0;font-size:20px;font-weight:700;color:#cbd5e1}
+.lb{font-size:13px;color:#94a3b8}
+#day{background:#0f172a;color:#e2e8f0;border:1px solid #475569;border-radius:8px;padding:7px 10px;font:inherit;font-weight:700;font-size:17px;color-scheme:dark;margin-left:-6px}
+#main{display:flex;gap:20px;flex:1;flex-wrap:wrap}
+#left{width:380px;display:flex;flex-direction:column;gap:12px}
+#drop{border:2px dashed #475569;border-radius:10px;height:150px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;color:#94a3b8;font-size:16px;font-weight:500}
+#drop.on{border-color:#cbd5e1;background:#0f172a}
+.fl{display:flex;justify-content:space-between;gap:10px;padding:7px 6px;border-bottom:1px solid #1e293b;font-size:15px;font-weight:700}
+.fl span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fl span:last-child{color:#94a3b8;font-weight:500;white-space:nowrap}
+.fl.off,.fl.off span:last-child{color:#64748b}
+.fl.bad,.fl.bad span:last-child{color:#fca5a5}
+#right{flex:1;min-width:420px;display:flex;flex-direction:column;gap:10px}
+#rbar{display:flex;align-items:center;gap:12px}
+#copy{margin-left:auto;padding:10px 22px}
+button:disabled{opacity:.45;cursor:default}
+.th,.tr{display:grid;grid-template-columns:50px 104px 104px 64px minmax(0,1fr) 150px;align-items:center;padding:0 8px}
+.th{font-size:12px;color:#64748b;padding:0 15px}
+#tbl{background:#0f172a;border:1px solid #475569;border-radius:8px;padding:2px 6px 8px;min-height:120px}
+.gh{display:flex;gap:14px;padding:10px 8px 4px;font-size:13px;color:#94a3b8;border-bottom:1px solid #334155}
+.gh b{color:#cbd5e1}
+.tr{height:36px;border-bottom:1px solid #1e293b;font-size:16px;font-weight:700}
+.tr span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tr .kS{color:#d9b46a}.tr .kF{color:#fff}.tr .te{color:#cbd5e1}
+.tr .tl{color:#94a3b8;font-weight:500}.tr .tn{font-weight:500}
+.tr .tm{font-size:13px;font-weight:500;color:#64748b;text-align:right}
+.tr.bad{background:#3a1010}.tr.bad .te,.tr.bad .tm{color:#fca5a5}
+.none{color:#475569;text-align:center;padding:24px 0;font-size:15px}
+#msg{font-size:13px;color:#7ee8c8}
+details{font-size:13px;color:#94a3b8}
+summary{cursor:pointer}
+.pre{white-space:pre;overflow:auto;max-height:360px;background:#0f172a;border:1px solid #1e293b;border-radius:6px;padding:8px;margin-top:6px;font-size:12px;color:#94a3b8}
+</style>
+</head>
+<body>
+<div id="wrap">
+ <div id="top"><h1>変換</h1><label for="day" class="lb" style="margin-left:12px">日付</label><input id="day" type="date"></div>
+ <div id="main">
+  <div id="left">
+   <div id="drop"><div>ここに PDF をまとめてドラッグ</div><button id="pick">PDFを選ぶ</button><input id="file" type="file" accept="application/pdf,.pdf" multiple hidden></div>
+   <div id="sum" class="lb"></div>
+   <div id="files"></div>
+  </div>
+  <div id="right">
+   <div id="rbar"><span class="lb">赤い行は、貼ったあと進行表の一覧で直す</span><span id="msg"></span><button id="copy" disabled>進行表用にコピー</button></div>
+   <div class="th"><span>種類</span><span>時刻</span><span>曲明け</span><span>長さ</span><span>曲名など</span><span style="text-align:right">メモ</span></div>
+   <div id="tbl"></div>
+   <details><summary>コピーされる形を見る</summary><div id="out" class="pre"></div></details>
+   <details><summary>読んだ文字を見る(困ったとき)</summary><div id="raw" class="pre"></div></details>
+  </div>
+ </div>
+</div>
+<script src="pdfjs/pdf.min.js"></script>
+<script>
+/* PDFはこのブラウザの中だけで読む。どこにも送らない */
+pdfjsLib.GlobalWorkerOptions.workerSrc='pdfjs/pdf.worker.min.js';
+const $=id=>document.getElementById(id);
+const DOCS=[];               /* 読んだPDF: {name,key,err,pages:[{date,start,rows}]} */
+const TM=/(\d{1,2}):(\d{2}):(\d{2})/;
+const sec=m=>(+m[1])*3600+(+m[2])*60+(+m[3]);
+const fmt=s=>{const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return String(h).padStart(2,'0')+':'+String(m).padStart(2,'0')+':'+String(x).padStart(2,'0')};
+const nk=s=>(s||'').normalize('NFKC').trim();
+const ymd=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+
+/* 日付: 放送の1日(5:00〜28:59)に合わせ、0時〜4時台は前の日 */
+(()=>{const d=new Date();if(d.getHours()<5)d.setDate(d.getDate()-1);$('day').value=ymd(d)})();
+
+/* 1ページを行に分ける(同じ高さの文字を1行に) */
+async function readPage(pg){
+  const tc=await pg.getTextContent();
+  const it=tc.items.filter(i=>i.str&&i.str.trim()).map(i=>({s:nk(i.str),x:i.transform[4],w:i.width||0,y:i.transform[5],h:Math.abs(i.transform[3])||8}));
+  it.sort((a,b)=>b.y-a.y||a.x-b.x);
+  const rows=[];
+  for(const i of it){const r=rows.find(r=>Math.abs(r.y-i.y)<Math.max(2.5,i.h*.35));if(r)r.it.push(i);else rows.push({y:i.y,it:[i]})}
+  rows.sort((a,b)=>b.y-a.y);rows.forEach(r=>r.it.sort((a,b)=>a.x-b.x));
+  return rows;
+}
+
+/* 見出しの行(Timing・Event など)から、欄の真ん中の位置を取る */
+function heads(rows){
+  for(const r of rows){
+    const ss=r.it.map(i=>i.s.toLowerCase());
+    if(ss.includes('timing')&&ss.includes('event'))return r.it.map(i=>({n:i.s.toLowerCase(),c:i.x+i.w/2}));
+  }
+  return null;
+}
+const colOf=(H,i)=>{
+  const ev=H.find(h=>h.n==='event'),ct=H.find(h=>/^放送内容/.test(h.n)),ar=H.find(h=>h.n==='artist');
+  if(ev&&ct&&i.x>ev.c+5&&(!ar||i.x<(ct.c+ar.c)/2))return 'body';
+  let b=null,d=1e9;for(const h of H){const e=Math.abs(h.c-(i.x+i.w/2));if(e<d){d=e;b=h.n}}return b};
+
+async function readPdf(file){
+  const doc={name:file.name,key:file.name+'|'+file.size,pages:[],raw:''};
+  try{
+    const pdf=await pdfjsLib.getDocument({data:new Uint8Array(await file.arrayBuffer()),cMapUrl:'pdfjs/cmaps/',cMapPacked:true}).promise;
+    let H=null,date=null,start=null,fin=null,any=false;
+    for(let p=1;p<=pdf.numPages;p++){
+      const rows=await readPage(await pdf.getPage(p));
+      if(rows.length)any=true;
+      const all=rows.map(r=>r.it.map(i=>i.s).join(' ')).join('\n');
+      doc.raw+='--- '+p+' ページ ---\n'+all+'\n';
+      /* 表の頭: 放送日と放送時間(ないページは前のページを引きつぐ) */
+      const dm=/(\d{4})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日/.exec(all);
+      const sm=/(\d{1,2}):(\d{2}):(\d{2})\s*[〜~\-ー―−]\s*(\d{1,2}):(\d{2}):(\d{2})/.exec(all);
+      if(dm)date=new Date(+dm[1],+dm[2]-1,+dm[3]);
+      if(sm){start=sec(sm);fin=(+sm[4])*3600+(+sm[5])*60+(+sm[6])}
+      H=heads(rows)||H;
+      const out=[];
+      if(H)for(const r of rows){
+        let t=null,e=null,ev='',body='';
+        for(const i of r.it){
+          const c=colOf(H,i),m=TM.exec(i.s);
+          if(c==='timing'&&m&&t==null)t=sec(m);
+          else if(c==='end'&&m&&e==null)e=sec(m);
+          else if(c==='event')ev=ev||i.s;
+          else if(c==='body')body+=(body?' ':'')+i.s;
+        }
+        if(t!=null||e!=null||ev)out.push({t,e,ev,body});
+      }
+      /* 24時を過ぎた番組: 1:00 → 25:00 にして、日付は前の日 */
+      let d=date,s=start,f=fin;
+      if(s!=null&&s<5*3600){s+=24*3600;if(d){d=new Date(d);d.setDate(d.getDate()-1)}}
+      if(f!=null&&s!=null&&f<s)f+=24*3600;
+      doc.pages.push({date:d,start:s,fin:f,rows:out,head:!!H});
+    }
+    if(!any)doc.err='文字がない';
+    else if(!doc.pages.some(p=>p.head))doc.err='表が見つからない';
+    else if(!doc.pages.some(p=>p.start!=null))doc.err='放送時間が読めない';
+  }catch(x){doc.err='読めない'}
+  return doc;
+}
+
+/* 曲とアナ尻を拾う */
+function pick(doc,day){
+  const G=[];let other=null;
+  /* ページをまたいで、番組(放送時間)ごとに行をつなげる */
+  const groups=[];
+  for(const p of doc.pages){
+    const g=groups[groups.length-1];
+    if(g&&g.start===p.start&&+g.date===+p.date)g.rows.push(...p.rows);
+    else groups.push({date:p.date,start:p.start,fin:p.fin,rows:[...p.rows]});
+  }
+  for(const g of groups){
+    if(g.start==null)continue;
+    if(g.date&&ymd(g.date)!==day){other=g.date;continue}
+    const abs=t=>t<g.start?g.start+t:t;   /* 番組の頭からの時間なら、放送時間の始まりを足す */
+    const L=[];
+    g.rows.forEach((r,k)=>{
+      if(/^M$/i.test(r.ev)){
+        const o={k:'S',name:r.body,s:-1,t:'?',e:'?',len:'',memo:'',bad:true};
+        if(r.t==null){o.memo='時刻が読めない'}
+        else{
+          const a=abs(r.t);let b=null;o.s=a;o.t=fmt(a);
+          if(r.e!=null){b=abs(r.e);o.memo='End'}
+          else{const n=g.rows.slice(k+1).find(x=>x.t!=null&&abs(x.t)>a);if(n){b=abs(n.t);o.memo='次の行まで'}}
+          if(b!=null&&b>a){o.e=fmt(b);o.len=Math.floor((b-a)/60)+':'+String((b-a)%60).padStart(2,'0');o.bad=false}
+          else o.memo='曲明けが読めない';
+        }
+        o.txt='曲 '+o.t+' '+o.e;L.push(o);
+      }else if(/^(AN|アナ)尻$/i.test(r.ev)){
+        const o={k:'F',name:'アナ尻',s:-1,t:'?',e:'',len:'',memo:'',bad:true};
+        if(r.t!=null){o.s=abs(r.t);o.t=fmt(o.s);o.bad=false}else o.memo='時刻が読めない';
+        o.txt='確定 '+o.t+' アナ尻';L.push(o);
+      }
+    });
+    const hm=x=>fmt(x).slice(0,5);
+    G.push({head:hm(g.start)+(g.fin!=null?'〜'+hm(g.fin):''),s:g.start,L,nodate:!g.date});
+  }
+  return {G,other};
+}
+
+function cell(tag,cl,tx){const e=document.createElement(tag);if(cl)e.className=cl;e.textContent=tx;return e}
+let COPY='';
+function draw(){
+  const day=$('day').value,F=$('files'),T=$('tbl');F.textContent='';T.textContent='';
+  const seen=new Set(),all=[],shown=[];let nS=0,nA=0;
+  for(const d of DOCS){
+    const e=document.createElement('div');e.className='fl';
+    const b=cell('span','','');
+    if(d.err){e.classList.add('bad');b.textContent=d.err}
+    else{
+      const r=pick(d,day);
+      if(!r.G.length){e.classList.add('off');b.textContent=r.other?'別の日('+(r.other.getMonth()+1)+'/'+r.other.getDate()+')':'入れない'}
+      else{
+        let s=0,an=0;
+        for(const g of r.G){
+          const L=g.L.filter(x=>!seen.has(x.txt));L.forEach(x=>{seen.add(x.txt);all.push(x);x.k==='S'?nS++:nA++});
+          g.L.forEach(x=>x.k==='S'?s++:an++);
+          shown.push({name:d.name,head:g.head,s:g.s,L});
+        }
+        b.textContent='曲 '+s+'・アナ尻 '+an+(r.G.some(g=>g.nodate)?'(日付なし)':'');
+      }
+    }
+    e.append(cell('span','',d.name),b);F.append(e);
+  }
+  /* 人が見る一覧: 番組ごと、時刻の順 */
+  shown.sort((a,b)=>a.s-b.s);
+  for(const g of shown){
+    const h=document.createElement('div');h.className='gh';h.append(cell('b','',g.name),cell('span','',g.head));T.append(h);
+    if(!g.L.length){T.append(cell('div','none','曲・アナ尻なし'));continue}
+    for(const x of [...g.L].sort((a,b)=>a.s-b.s)){
+      const r=document.createElement('div');r.className='tr'+(x.bad?' bad':'');
+      r.append(cell('span',x.k==='S'?'kS':'kF',x.k==='S'?'曲':'確定'),cell('span','',x.t),cell('span','te',x.e),cell('span','tl',x.len),cell('span','tn',x.name),cell('span','tm',x.memo));
+      T.append(r);
+    }
+  }
+  if(!shown.length)T.append(cell('div','none',DOCS.length?'拾えたものがありません':'PDFを入れると、ここに一覧が出ます'));
+  all.sort((a,b)=>a.s-b.s);
+  COPY=all.map(x=>x.txt).join('\n');$('out').textContent=COPY||'(なし)';
+  $('copy').disabled=!COPY;
+  $('sum').textContent=DOCS.length?'PDF '+DOCS.length+' 件/曲 '+nS+'・アナ尻 '+nA:'';
+  $('raw').textContent=DOCS.map(d=>'■ '+d.name+'\n'+(d.raw||'(なし)')).join('\n');
+}
+
+async function take(list){
+  const fs=[...list].filter(f=>/\.pdf$/i.test(f.name)||f.type==='application/pdf');
+  $('msg').textContent=fs.length?'読んでいます…':'';
+  for(const f of fs){
+    const key=f.name+'|'+f.size;
+    if(DOCS.some(d=>d.key===key))continue;   /* 同じPDFは1回だけ */
+    DOCS.push(await readPdf(f));draw();
+  }
+  $('msg').textContent='';draw();
+}
+
+$('pick').onclick=()=>$('file').click();
+$('file').onchange=e=>{take(e.target.files);e.target.value=''};
+$('day').onchange=draw;
+draw();
+/* 画面のどこに落としても受け取る(ブラウザがPDFを開いてしまわないように) */
+addEventListener('dragover',e=>{e.preventDefault();$('drop').classList.add('on')});
+addEventListener('dragleave',e=>{if(!e.relatedTarget)$('drop').classList.remove('on')});
+addEventListener('drop',e=>{e.preventDefault();$('drop').classList.remove('on');take(e.dataTransfer.files)});
+$('copy').onclick=async()=>{
+  const v=COPY;if(!v)return;
+  try{await navigator.clipboard.writeText(v)}catch(x){const t=document.createElement('textarea');t.value=v;document.body.append(t);t.select();document.execCommand('copy');t.remove()}
+  $('msg').textContent='コピーしました';setTimeout(()=>$('msg').textContent='',2000);
+};
+</script>
+</body>
+</html>
