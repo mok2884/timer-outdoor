@@ -67,7 +67,7 @@ button{font-family:inherit;cursor:pointer}
 #tap{position:fixed;inset:0;background:rgba(15,23,42,.8);display:none;justify-content:center;align-items:center;z-index:99;color:#fff;font-size:30px;font-weight:700}
 
 /* ===== 入力機(パソコン) ===== */
-#iw{display:none;max-width:660px;margin:0 auto;padding:16px;box-sizing:border-box;height:100vh;flex-direction:column}
+#iw{display:none;position:relative;max-width:660px;margin:0 auto;padding:16px;box-sizing:border-box;height:100vh;flex-direction:column}
 .i #iw{display:flex}
 #iTop{display:flex;justify-content:center;align-items:center;gap:12px;margin-bottom:14px}
 #iTop .box{font-size:56px}
@@ -96,12 +96,12 @@ button{font-family:inherit;cursor:pointer}
 .li.nx .rm{color:#7ee8c8}
 .li button{background:#1e293b;color:#cbd5e1;border:none;border-radius:4px;font-size:13px;padding:3px 0}
 /* 写真から(まとめて貼り付け) */
-#impBar{display:flex;gap:8px;align-items:center;margin-top:10px}
+#impBar{position:absolute;right:16px;top:16px;display:flex;flex-direction:column;align-items:flex-end;gap:4px}
+.hint{font-size:12px;color:#64748b}
 .ib{background:#1e293b;color:#cbd5e1;border:1px solid #475569;border-radius:8px;padding:6px 12px;font-size:13px;font-weight:700}
 #impMsg{font-size:13px;color:#7ee8c8}
-#imp{display:none;margin-top:8px;background:#0b1222;border:1px solid #1e293b;border-radius:8px;padding:10px}
+#imp{display:none;margin:0 0 10px;background:#0b1222;border:1px solid #1e293b;border-radius:8px;padding:10px}
 #imp.on{display:block}
-#impT{width:100%;box-sizing:border-box;height:72px;background:#020617;color:#e2e8f0;border:1px solid #334155;border-radius:6px;padding:6px 8px;font:13px/1.4 monospace;resize:vertical}
 #impSum{display:flex;gap:14px;margin:8px 0 6px;font-size:13px;color:#94a3b8;flex-wrap:wrap}
 #impSum b{color:#e2e8f0}
 #impL{max-height:34vh;overflow-y:auto;border:1px solid #1e293b;border-radius:6px}
@@ -136,15 +136,14 @@ button{font-family:inherit;cursor:pointer}
  <div id="iTop"><div class="box" id="iClk"></div><span id="iSt"></span></div>
  <div class="row"><span class="lb">時刻</span><input class="in" id="t" inputmode="numeric" placeholder="hhmmss" maxlength="6" autocomplete="off"><span class="pre" id="tP">--:--:--</span>
   <span class="lb">曲明け</span><input class="in" id="e" inputmode="numeric" placeholder="hhmmss" maxlength="6" autocomplete="off"><span class="pre" id="eP">--:--:--</span></div>
- <div class="row"><button class="kb cF" data-k="F">確定</button><button class="kb cC" data-k="C">Q CM</button><button class="kb cS" data-k="S">曲入り</button><span id="err"></span></div>
- <div id="pl"></div>
- <div id="impBar"><button class="ib" id="impOpen">写真から(まとめて貼り付け)</button><button class="ib" id="impCopy">頼み文をコピー</button><span id="impMsg"></span></div>
+ <div class="row"><button class="kb cF" data-k="F">確定</button><button class="kb cC" data-k="C">Q CM</button><button class="kb cS" data-k="S">曲入り</button><span id="err"></span><span class="hint" id="hint">Claudeの答えは「時刻」の欄に貼ると、まとめて入れられます</span></div>
+ <div id="impBar"><button class="ib" id="impCopy">頼み文をコピー</button><span id="impMsg"></span></div>
  <div id="imp">
-  <textarea id="impT" spellcheck="false" placeholder="Claudeの答えをここに貼る"></textarea>
   <div id="impSum"></div>
   <div id="impL"></div>
   <div id="impB"><button id="impGo" aria-disabled="true">追加</button><button class="ib" id="impX">やめる</button><span id="impErr"></span></div>
  </div>
+ <div id="pl"></div>
  <button id="all"><div class="af"></div><span>全部消す(長押し)</span></button>
 </div>
 
@@ -515,8 +514,9 @@ Q 21:34:15
 let IMP=[];
 /* 「21:05:19」の形だけ受け付ける(? が付いていたら直してもらう) */
 const hms=v=>{const m=/^(\d{1,2}):(\d{2}):(\d{2})$/.exec(v||'');if(!m||+m[1]>28||+m[2]>59||+m[3]>59)return null;return parse(m[1].padStart(2,'0')+m[2]+m[3])};
-function impParse(){
-  IMP=$('impT').value.split(/\r?\n/).map(l=>l.trim()).filter(l=>l&&!/^```/.test(l)).map(l=>{
+function impParse(txt){
+  $('imp').classList.add('on');
+  IMP=txt.split(/\r?\n/).map(l=>l.trim()).filter(l=>l&&!/^```/.test(l)).map(l=>{
     const w=l.split(/\s+/);let k=null;
     if(w[0]==='確定')k='F';else if(/^Q/i.test(w[0]))k='C';else if(w[0]==='曲')k='S';
     if(!k)return {junk:l};
@@ -580,7 +580,7 @@ function impAdd(){
     .then(()=>{impClose();$('impMsg').textContent=os.length+'件追加しました';setTimeout(()=>$('impMsg').textContent='',5000)})
     .catch(e=>{$('impErr').textContent='保存できません: '+(e.code||e.message);impDraw()});
 }
-function impClose(){$('impT').value='';IMP=[];$('imp').classList.remove('on');$('impL').textContent='';$('impSum').textContent=''}
+function impClose(){IMP=[];$('imp').classList.remove('on');$('impL').textContent='';$('impSum').textContent=''}
 function impCopy(){
   const done=()=>{$('impMsg').textContent='頼み文をコピーしました';setTimeout(()=>$('impMsg').textContent='',4000)};
   const old=()=>{const a=document.createElement('textarea');a.value=PROMPT;a.style.cssText='position:fixed;opacity:0';document.body.appendChild(a);a.select();try{document.execCommand('copy');done()}catch(_){$('impMsg').textContent='コピーできませんでした'}a.remove()};
@@ -590,9 +590,14 @@ function pre(){['t','e'].forEach(i=>{const v=parse($(i).value);$(i+'P').textCont
 if(isIn){
   ['t','e'].forEach(i=>$(i).addEventListener('input',()=>{$(i).value=$(i).value.replace(/\D/g,'');pre()}));
   document.querySelectorAll('.kb').forEach(b=>b.onclick=()=>add(b.dataset.k));
-  $('impOpen').onclick=()=>{$('imp').classList.toggle('on');if($('imp').classList.contains('on'))$('impT').focus()};
   $('impCopy').onclick=impCopy;
-  $('impT').addEventListener('input',impParse);
+  /* 何行もある文を貼ったら、確認の一覧を開く(時刻の欄でも、ページのどこでも)。一覧の中の欄に貼ったときは、ふつうの貼り付け */
+  document.addEventListener('paste',e=>{
+    if($('impL').contains(e.target))return;
+    const tx=(e.clipboardData||window.clipboardData).getData('text')||'';
+    if(!/\n/.test(tx.trim()))return;
+    e.preventDefault();impParse(tx);
+  });
   $('impGo').onclick=impAdd;
   $('impX').onclick=impClose;
   /* 全部消す: 1秒長押し */
