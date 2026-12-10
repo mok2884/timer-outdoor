@@ -50,6 +50,10 @@ button{font-family:inherit;cursor:pointer}
 .r .mk{font-weight:700;text-align:left;padding-left:4px}
 .r .tm{color:#cbd5e1}
 .r .x{color:#fff}
+/* 尺: Q CM は時刻と同じ色、曲はこはく色。CM中に減っていく数字は白 */
+.r .x.cS{color:#d9b46a}.r .x.dq{color:#cbd5e1}.r.nx .x.dq,.r .x.dr{color:#fff}
+/* CM中は、その下の行(次のイベント)のリメインを緑に */
+.r.gn .rm{color:#7ee8c8}
 .r .rm{text-align:right;color:#1f2937}
 .r.nx{background:rgba(255,255,255,.12);height:44px;font-size:22px;font-weight:700}
 /* 確定: 2行目からは時刻と同じグレー。ネクストの行は、時刻も確定も白 */
@@ -75,10 +79,12 @@ button{font-family:inherit;cursor:pointer}
 .in{background:#0f172a;color:#e2e8f0;border:1px solid #475569;border-radius:8px;padding:8px 10px;font-family:inherit;font-weight:700;font-size:22px;width:118px;letter-spacing:.04em}
 .in.bad{border-color:#ef4444;background:#3a1010}
 .row{display:flex;gap:8px;align-items:center;margin-bottom:10px}
+#tRow .in{width:100px;font-size:20px}#tRow #d{width:58px}#tRow .pre{min-width:0;font-size:15px}#tRow .lb{white-space:nowrap}.kb{white-space:nowrap}#tRow .pre.au{color:#64748b}
 .lb{font-size:13px;color:#94a3b8}
 .pre{font-size:17px;color:#94a3b8;font-weight:700;min-width:80px}
 .kb{background:#334155;border:none;border-radius:8px;padding:10px 18px;font-size:17px;font-weight:900}
-#err{font-size:13px;color:#fca5a5}
+#err{font-size:13px;color:#fca5a5;flex:1;min-width:0;line-height:1.3}
+.ib{white-space:nowrap}
 #pl{flex:1;min-height:0;overflow-y:auto;border-top:1px solid #1e293b}
 .li{display:grid;grid-template-columns:22px 112px 74px minmax(0,1fr) 84px 36px;gap:6px;align-items:center;height:36px;padding:0 6px;border-bottom:1px solid #1e293b;font-size:16px;font-weight:700}
 .li .mk{font-weight:900;text-align:center}
@@ -140,8 +146,9 @@ button{font-family:inherit;cursor:pointer}
 
 <div id="iw">
  <div id="iTop"><div class="box" id="iClk"></div><span id="iSt"></span><a id="pdfLk" href="conv.html" target="_blank" rel="noopener">PDFから ↗</a></div>
- <div class="row"><span class="lb">時刻</span><input class="in" id="t" inputmode="numeric" placeholder="hhmmss" maxlength="6" autocomplete="off"><span class="pre" id="tP">--:--:--</span>
-  <span class="lb">曲明け</span><input class="in" id="e" inputmode="numeric" placeholder="hhmmss" maxlength="6" autocomplete="off"><span class="pre" id="eP">--:--:--</span></div>
+ <div class="row" id="tRow"><span class="lb">時刻</span><input class="in" id="t" inputmode="numeric" placeholder="hhmmss" maxlength="6" autocomplete="off"><span class="pre" id="tP">--:--:--</span>
+  <span class="lb">明け</span><input class="in" id="e" inputmode="numeric" placeholder="hhmmss" maxlength="6" autocomplete="off"><span class="pre" id="eP">--:--:--</span>
+  <span class="lb">尺</span><input class="in" id="d" inputmode="numeric" placeholder="mmss" maxlength="4" autocomplete="off"><span class="pre" id="dP">-:--</span></div>
  <div class="row"><button class="kb cF" data-k="F">確定</button><button class="kb cC" data-k="C">Q CM</button><button class="kb cS" data-k="S">曲入り</button><span id="err"></span><div id="impBar"><button class="ib" id="impCopy">頼み文をコピー</button><textarea id="impBox" placeholder="答えをここに貼る" spellcheck="false"></textarea><div id="impUnder"><span id="impMsg"></span></div></div></div>
  <div id="imp">
   <div id="impSum"></div>
@@ -354,11 +361,13 @@ async function resync(force){
 }
 setInterval(()=>{if(!anchor||performance.now()-lastSync>60000)resync()},5000);
 
-/* ===== データ: rooms/<room>/my/<id> = {k:'F'確定|'C'Q CM|'S'曲, t:時刻(秒), e:曲明け(秒。曲だけ)} ===== */
+/* ===== データ: rooms/<room>/my/<id> = {k:'F'確定|'C'Q CM|'S'曲, t:時刻(秒), e:明け(秒。曲とQ CM。Q CM はなくてもよい)} ===== */
 let D={};
 onValue(R('my'),s=>{D=s.val()||{};lastV=null;lastI=null;draw()},()=>{});
 const items=()=>Object.entries(D).filter(([k,v])=>v&&typeof v.t==='number').map(([id,v])=>({id,...v,old:v.t<1e9,t:absT(v.t),e:typeof v.e==='number'?absT(v.e):undefined})).sort((a,b)=>a.t-b.t);
-const endOf=x=>x.k==='S'&&typeof x.e==='number'?x.e:x.t;
+const endOf=x=>(x.k==='S'||x.k==='C')&&typeof x.e==='number'?x.e:x.t;
+/* 尺の表示: 頭の0と、1分未満の「0:」は見えなくして、位置だけそろえる */
+function durEl(sec,cl){const d=document.createElement('span');d.className='x '+cl;sec=Math.max(0,Math.round(sec));const m=Math.floor(sec/60),f=p2(m)+':'+p2(sec%60),h=m===0?3:(m<10?1:0);const y=document.createElement('span');y.style.visibility='hidden';y.textContent=f.slice(0,h);d.append(y,f.slice(h));return d}
 /* 直前に終わった確定(なければ null)
    アナ尻では変わらない。JON は、直前の確定が XX のときだけ変わる(ベースのまま時報が鳴るだけの JON では変わらない) */
 const curF=n=>{let c=null,pv=null;items().forEach(x=>{if(x.k!=='F'||x.t>n)return;const m=x.n||'';const skip=m==='アナ尻'||(m==='JON'&&!(pv&&pv.n==='XX'));pv=x;if(!skip)c=x});return c};
@@ -369,28 +378,32 @@ let lastV=null;
 function drawView(n){
   const rows=[];
   items().forEach(x=>{
-    if(x.k==='S'){rows.push({mk:'M',lb:'曲入り',c:'cS',t:x.t,d:endOf(x)-x.t});rows.push({mk:'',lb:'曲明け',c:'cS',t:endOf(x)})}
+    if(x.k==='S'){rows.push({mk:'M',lb:'曲入り',c:'cS',t:x.t,d:endOf(x)-x.t,dc:'cS'});rows.push({mk:'',lb:'曲明け',c:'cS',t:endOf(x)})}
+    else if(x.k==='C'){const e=typeof x.e==='number'&&x.e>x.t?x.e:null;rows.push({mk:'Q',lb:'Q CM',c:'cC',t:x.t,d:e!=null?e-x.t:null,dc:'dq',end:e})}
     else{const K=KD[x.k]||KD.F;rows.push({mk:K[0],lb:x.k==='F'&&x.n?x.n:K[1],c:K[2],t:x.t,f:x.k==='F'})}
   });
   /* いま: 直前に終わった確定(Q CM や曲では変わらない。次の確定の時刻で切り替わる) */
   const cur=curF(n),nm=cur?(cur.n||'確定'):'—';
   if($('vNm').textContent!==nm){$('vNm').textContent=nm;$('vNm').classList.toggle('no',!cur)}
-  const fut=rows.filter(r=>r.t>n).sort((a,b)=>a.t-b.t);
+  /* Q CM は、明けがあれば明けまで残す(CM中) */
+  const fut=rows.filter(r=>r.t>n||(r.end!=null&&r.end>n)).sort((a,b)=>a.t-b.t);
+  fut.forEach(r=>r.run=r.t<=n);
   const sig=fut.map(r=>r.lb+r.t+'/'+(r.t-n)).join();
   if(sig===lastV)return;lastV=sig;
   const L=$('lst'),N=$('nxw'),st=L.scrollTop;L.textContent='';N.textContent='';
   if(!fut.length){const e=document.createElement('div');e.className='empty';e.textContent='予定なし';N.appendChild(e);return}
   fut.forEach((r,i)=>{
-    const e=document.createElement('div');e.className='r'+(i===0?' nx':'');
+    const e=document.createElement('div');e.className='r'+(i===0?' nx':'')+(i===1&&fut[0].run?' gn':'');
     const c=(cl,tx)=>{const d=document.createElement('span');d.className=cl;d.textContent=tx;e.appendChild(d)};
-    c('mk '+r.c,r.mk);e.appendChild(tmEl('tm',r.t));
+    /* CM中: 「Q」と時刻は消して、「Q CM」と減っていく尺(白)だけ。右のリメインもなし */
+    c('mk '+r.c,r.run?'':r.mk);const tm=tmEl('tm',r.t);if(r.run)tm.style.visibility='hidden';e.appendChild(tm);
     if(r.f)c(r.c+' sp2',r.lb);
     else{c(r.c,r.lb);
-      /* 曲入り: 曲尺の数字の前に「曲尺」(こはく色) */
-      const d=document.createElement('span');d.className='x';
-      if(r.d!=null){const l=document.createElement('span');l.className='cS';l.style.cssText='font-size:.8em;margin-right:6px';l.textContent='曲尺';d.append(l,rem(r.d))}
-      e.appendChild(d)}
-    c('rm',rem(r.t-n));
+      /* 尺は数字だけ(曲はこはく色、Q CM は時刻と同じ色) */
+      if(r.run)e.appendChild(durEl(r.end-n,'dr'));
+      else if(r.d!=null)e.appendChild(durEl(r.d,r.dc));
+      else c('x','')}
+    c('rm',r.run?'':rem(r.t-n));
     (i===0?N:L).appendChild(e);
   });
   L.scrollTop=st;
@@ -439,7 +452,7 @@ function drawInput(n){
         r.appendChild(m);
       }else{
         c(K[2],K[1]);
-        const w=c('','');if(x.k==='S'){const a=document.createElement('span');a.className='x';a.textContent=rem(endOf(x)-x.t);const b=document.createElement('span');b.className='ak';b.textContent=' 明け '+(isNext(endOf(x))?'翌 ':'')+fmt(bsec(endOf(x)));w.append(a,b)}
+        const w=c('','');if(typeof x.e==='number'&&(x.k==='S'||x.k==='C')){const a=document.createElement('span');a.className='x';a.textContent=rem(endOf(x)-x.t);const b=document.createElement('span');b.className='ak';b.textContent=' 明け '+(isNext(endOf(x))?'翌 ':'')+fmt(bsec(endOf(x)));w.append(a,b)}
       }
       c('rm','');
       const b=document.createElement('button');b.textContent='✕';b.onclick=()=>set(R('my/'+x.id),null).catch(()=>{});r.appendChild(b);
@@ -467,22 +480,25 @@ function toAbs(ts){
 }
 function bad(id,msg){$(id).classList.add('bad');$('err').textContent=msg||''}
 function add(k){
-  $('err').textContent='';['t','e'].forEach(i=>$(i).classList.remove('bad'));
+  $('err').textContent='';['t','e','d'].forEach(i=>$(i).classList.remove('bad'));
   if(off===null&&!anchor)return;
   const ts=parse($('t').value);
   if(ts==null){bad('t','時刻を入れてください');return}
   const t=toAbs(ts);
   if(t==null){bad('t','過ぎた時刻です');return}
   const o={k,t};
-  if(k==='S'){
-    const es=parse($('e').value);
-    if(es==null){bad('e','曲明け時間を入れてください');return}
-    const e=t-bsec(t)+es;   /* 曲入りと同じ放送の日の時刻 */
-    if(e<=t){bad('e','曲明けが曲入りより前です');return}
-    o.e=e;
+  if(k==='S'||k==='C'){
+    /* 明けか尺のどちらかから、明けを決める(両方あれば合っているか確かめる) */
+    const es=parse($('e').value),ds=pdur($('d').value);
+    if($('d').value&&ds==null){bad('d','尺の形が違います');return}
+    let e=null;
+    if(es!=null){e=t-bsec(t)+es;if(e<=t){bad('e','明けが入りより前です');return}}   /* 入りと同じ放送の日の時刻 */
+    if(ds!=null){if(e!=null&&e!==t+ds){bad('d','明けと尺が合いません');return}e=t+ds}
+    if(e==null&&k==='S'){bad('e','曲明けか尺がありません');return}
+    if(e!=null)o.e=e;
   }
   set(R('my/m'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)),o)
-    .then(()=>{$('t').value='';$('e').value='';pre();$('t').focus()})
+    .then(()=>{$('t').value='';$('e').value='';$('d').value='';pre();$('t').focus()})
     .catch(e=>{$('err').textContent='保存できません: '+(e.code||e.message)});
 }
 /* ===== 写真から(まとめて貼り付け) =====
@@ -497,6 +513,7 @@ const PROMPT=`添付の写真は「放送進行表」です。写真は1枚で�
  ・完パケの番組の中のものだけ拾う。スタジオの番組の中のものは拾わない。
  ・時刻は、印刷の時刻ではなく、右側のDAFアドレス欄の下の手書きの4桁(分'秒)を使う。印刷の時刻の「時」を付けて6桁にする。時をまたぐときは、印刷の時刻にいちばん近くなる時にする。
  ・手書きが読めないときは、時刻の後ろに「?」を付ける。
+ ・その行のDT(CMの長さ)を、時刻の後ろに「分:秒」で付ける(例：DTが00:00:21なら「0:21」)。DTが読めないときは付けない。
 4. 番組の終わり：1と2の行のあと、Q CMを飛ばして、次に来る行を必ず拾う。
  ・その行がCMなら、名前は「CM」にする。CMが続いていても、拾うのは最初の1行だけ。
  ・その行がXXやPGの行なら、5や2の決まりの名前にする(同じ行を2回書かない)。
@@ -514,13 +531,17 @@ const PROMPT=`添付の写真は「放送進行表」です。写真は1枚で�
 1行に1つ、時刻の順に並べる。24時を過ぎた時刻は、紙のとおり「25:10:00」と書く。曲は、曲入りと曲明けを並べて書く。
 例：
 確定 21:30:00 有楽町KAWAII LAB.
-Q 21:34:15
+Q 21:34:15 0:21
 曲 21:43:17 21:44:20
 確定 21:48:18 アナ尻
 確定 21:48:58 CM`;
 let IMP=[];
 /* 「21:05:19」の形だけ受け付ける(? が付いていたら直してもらう) */
 const hms=v=>{const m=/^(\d{1,2}):(\d{2}):(\d{2})$/.exec(v||'');if(!m||+m[1]>28||+m[2]>59||+m[3]>59)return null;return parse(m[1].padStart(2,'0')+m[2]+m[3])};
+/* 明けの欄: 「21:34:36」(明けの時刻)か「0:21」「21」(尺)。? 付きは '?'、形が違えば null */
+const impEnd=(t,v)=>{v=(v||'').trim();if(/\?/.test(v))return '?';const es=hms(v);if(es!=null)return t-bsec(t)+es;
+  let m=/^(\d{1,2}):(\d{2})$/.exec(v);if(m&&+m[2]<60&&(+m[1]*60+ +m[2])>0)return t+(+m[1])*60+(+m[2]);
+  m=/^(\d{1,3})$/.exec(v);if(m&&+m[1]>0)return t+(+m[1]);return null};
 function impParse(txt){
   $('imp').classList.add('on');
   IMP=txt.split(/\r?\n/).map(l=>l.trim()).filter(l=>l&&!/^```/.test(l)).map(l=>{
@@ -528,7 +549,7 @@ function impParse(txt){
     if(w[0]==='確定')k='F';else if(/^Q/i.test(w[0]))k='C';else if(w[0]==='曲')k='S';
     if(!k)return {junk:l};
     if(k==='C'&&/^CM$/i.test(w[1]||''))w.splice(1,1);
-    return {k,t:w[1]||'',e:k==='S'?(w[2]||''):'',n:k==='F'?w.slice(2).join(' ').slice(0,20):'',on:true};
+    return {k,t:w[1]||'',e:k!=='F'?(w[2]||''):'',n:k==='F'?w.slice(2).join(' ').slice(0,20):'',on:true};
   });
   impDraw();
 }
@@ -539,7 +560,11 @@ function impCheck(r,seen){
   const ts=hms(r.t);if(ts==null)return ['bad',/\?/.test(r.t)?'時刻を確かめて直す':'時刻の形が違う'];
   const t=toAbs(ts);if(t==null)return ['off','過ぎている'];
   const o={k:r.k,t};
-  if(r.k==='S'){const es=hms(r.e);if(es==null)return ['bad',/\?/.test(r.e)?'曲明けを確かめて直す':'曲明けの形が違う'];const e=t-bsec(t)+es;if(e<=t)return ['bad','曲明けが曲入りより前'];o.e=e}
+  if(r.k==='S'||r.k==='C'){
+    const nm=r.k==='S'?'曲明け':'明け';
+    if(!(r.e||'').trim()){if(r.k==='S')return ['bad','曲明けか尺を入れる']}
+    else{const e=impEnd(t,r.e);if(e==='?')return ['bad',nm+'を確かめて直す'];if(e==null)return ['bad',nm+'の形が違う'];if(e<=t)return ['bad',nm+'が前'];o.e=e}
+  }
   if(r.k==='F'&&r.n)o.n=r.n;
   /* 同じ種類・同じ時刻・同じ名前なら、二重に入れない(JON と番組の頭のように、同じ時刻で名前が違うものは入れる) */
   const key=r.k+t+'|'+(o.n||'');
@@ -562,8 +587,7 @@ function impDraw(){
       const t=inp(r.t,'pt',v=>r.t=v);
       let n;
       if(r.k==='F')n=inp(r.n,'',v=>r.n=v.slice(0,20),'確定');
-      else if(r.k==='S'){n=inp(r.e,'pt',v=>r.e=v,'曲明け');if(!hms(r.e))n.style.borderColor='#ef4444'}
-      else{n=document.createElement('span')}
+      else{n=inp(r.e,'pt',v=>r.e=v,r.k==='S'?'曲明け':'尺');const tt=hms(r.t);if(tt!=null&&(r.e||'').trim()&&typeof impEnd(tt,r.e)!=='number')n.style.borderColor='#ef4444';else if(r.k==='S'&&!(r.e||'').trim())n.style.borderColor='#ef4444'}
       if(r.k==='F')n.maxLength=20;
       e.append(cb,k,t,n);
     }
@@ -600,9 +624,22 @@ function impCopy(){
   const old=()=>{const a=document.createElement('textarea');a.value=PROMPT;a.style.cssText='position:fixed;opacity:0';document.body.appendChild(a);a.select();try{document.execCommand('copy');done()}catch(_){$('impMsg').textContent='コピーできませんでした'}a.remove()};
   if(navigator.clipboard&&window.isSecureContext)navigator.clipboard.writeText(PROMPT).then(done,old);else old();
 }
-function pre(){['t','e'].forEach(i=>{const v=parse($(i).value);$(i+'P').textContent=v==null?'--:--:--':fmt(v);$(i).classList.remove('bad')});$('err').textContent=''}
+/* 尺: 数字だけの分秒(21 → 21秒、140 → 1分40秒) */
+const pdur=v=>{v=(v||'').replace(/\D/g,'');if(!v)return null;const m=+v.slice(0,-2)||0,x=+v.slice(-2);if(x>59)return null;const d=m*60+x;return d>0?d:null};
+const mss=d=>Math.floor(d/60)+':'+p2(d%60);
+/* 時刻・明け・尺の横の表示。明けと尺は、片方を入れるともう片方を灰色で出す */
+function pre(){
+  ['t','e','d'].forEach(i=>$(i).classList.remove('bad'));$('err').textContent='';
+  const t=parse($('t').value),e=parse($('e').value),d=pdur($('d').value);
+  $('tP').textContent=t==null?'--:--:--':fmt(t);
+  let eT=e==null?'--:--:--':fmt(e),dT=d==null?'-:--':mss(d),eA=false,dA=false;
+  if(t!=null&&e!=null&&d==null&&e>t){dT=mss(e-t);dA=true}
+  if(t!=null&&d!=null&&e==null){eT=fmt(t+d);eA=true}
+  $('eP').textContent=eT;$('eP').classList.toggle('au',eA);
+  $('dP').textContent=dT;$('dP').classList.toggle('au',dA);
+}
 if(isIn){
-  ['t','e'].forEach(i=>$(i).addEventListener('input',()=>{$(i).value=$(i).value.replace(/\D/g,'');pre()}));
+  ['t','e','d'].forEach(i=>$(i).addEventListener('input',()=>{$(i).value=$(i).value.replace(/\D/g,'');pre()}));
   document.querySelectorAll('.kb').forEach(b=>b.onclick=()=>add(b.dataset.k));
   $('impCopy').onclick=impCopy;
   /* 貼り付け枠に貼ったら、確認の一覧を開く */
