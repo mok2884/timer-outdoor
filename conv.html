@@ -26,11 +26,23 @@ h1{margin:0;font-size:20px;font-weight:700;color:#cbd5e1}
 #right{flex:1;min-width:420px;display:flex;flex-direction:column;gap:10px}
 #rbar{display:flex;align-items:center;gap:12px}
 #copy{margin-left:auto;padding:10px 22px}
-#out{flex:1;min-height:340px;background:#0f172a;color:#e2e8f0;border:1px solid #475569;border-radius:8px;padding:12px 14px;font:inherit;font-size:17px;font-weight:500;line-height:1.7;resize:vertical}
+button:disabled{opacity:.45;cursor:default}
+.th,.tr{display:grid;grid-template-columns:50px 104px 104px 64px minmax(0,1fr) 150px;align-items:center;padding:0 8px}
+.th{font-size:12px;color:#64748b;padding:0 15px}
+#tbl{background:#0f172a;border:1px solid #475569;border-radius:8px;padding:2px 6px 8px;min-height:120px}
+.gh{display:flex;gap:14px;padding:10px 8px 4px;font-size:13px;color:#94a3b8;border-bottom:1px solid #334155}
+.gh b{color:#cbd5e1}
+.tr{height:36px;border-bottom:1px solid #1e293b;font-size:16px;font-weight:700}
+.tr span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tr .kS{color:#d9b46a}.tr .kF{color:#fff}.tr .te{color:#cbd5e1}
+.tr .tl{color:#94a3b8;font-weight:500}.tr .tn{font-weight:500}
+.tr .tm{font-size:13px;font-weight:500;color:#64748b;text-align:right}
+.tr.bad{background:#3a1010}.tr.bad .te,.tr.bad .tm{color:#fca5a5}
+.none{color:#475569;text-align:center;padding:24px 0;font-size:15px}
 #msg{font-size:13px;color:#7ee8c8}
 details{font-size:13px;color:#94a3b8}
 summary{cursor:pointer}
-#raw{white-space:pre;overflow:auto;max-height:360px;background:#0f172a;border:1px solid #1e293b;border-radius:6px;padding:8px;margin-top:6px;font-size:12px;color:#94a3b8}
+.pre{white-space:pre;overflow:auto;max-height:360px;background:#0f172a;border:1px solid #1e293b;border-radius:6px;padding:8px;margin-top:6px;font-size:12px;color:#94a3b8}
 </style>
 </head>
 <body>
@@ -43,9 +55,11 @@ summary{cursor:pointer}
    <div id="files"></div>
   </div>
   <div id="right">
-   <div id="rbar"><span class="lb">進行表の貼り付け枠に貼る</span><span id="msg"></span><button id="copy">コピー</button></div>
-   <textarea id="out" spellcheck="false" readonly></textarea>
-   <details><summary>読んだ文字を見る(困ったとき)</summary><div id="raw"></div></details>
+   <div id="rbar"><span class="lb">赤い行は、貼ったあと進行表の一覧で直す</span><span id="msg"></span><button id="copy" disabled>進行表用にコピー</button></div>
+   <div class="th"><span>種類</span><span>時刻</span><span>曲明け</span><span>長さ</span><span>曲名など</span><span style="text-align:right">メモ</span></div>
+   <div id="tbl"></div>
+   <details><summary>コピーされる形を見る</summary><div id="out" class="pre"></div></details>
+   <details><summary>読んだ文字を見る(困ったとき)</summary><div id="raw" class="pre"></div></details>
   </div>
  </div>
 </div>
@@ -83,13 +97,16 @@ function heads(rows){
   }
   return null;
 }
-const colOf=(H,i)=>{let b=null,d=1e9;for(const h of H){const e=Math.abs(h.c-(i.x+i.w/2));if(e<d){d=e;b=h.n}}return b};
+const colOf=(H,i)=>{
+  const ev=H.find(h=>h.n==='event'),ct=H.find(h=>/^放送内容/.test(h.n)),ar=H.find(h=>h.n==='artist');
+  if(ev&&ct&&i.x>ev.c+5&&(!ar||i.x<(ct.c+ar.c)/2))return 'body';
+  let b=null,d=1e9;for(const h of H){const e=Math.abs(h.c-(i.x+i.w/2));if(e<d){d=e;b=h.n}}return b};
 
 async function readPdf(file){
   const doc={name:file.name,key:file.name+'|'+file.size,pages:[],raw:''};
   try{
     const pdf=await pdfjsLib.getDocument({data:new Uint8Array(await file.arrayBuffer()),cMapUrl:'pdfjs/cmaps/',cMapPacked:true}).promise;
-    let H=null,date=null,start=null,any=false;
+    let H=null,date=null,start=null,fin=null,any=false;
     for(let p=1;p<=pdf.numPages;p++){
       const rows=await readPage(await pdf.getPage(p));
       if(rows.length)any=true;
@@ -97,25 +114,27 @@ async function readPdf(file){
       doc.raw+='--- '+p+' ページ ---\n'+all+'\n';
       /* 表の頭: 放送日と放送時間(ないページは前のページを引きつぐ) */
       const dm=/(\d{4})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日/.exec(all);
-      const sm=/(\d{1,2}):(\d{2}):(\d{2})\s*[〜~\-ー―−]\s*\d{1,2}:\d{2}:\d{2}/.exec(all);
+      const sm=/(\d{1,2}):(\d{2}):(\d{2})\s*[〜~\-ー―−]\s*(\d{1,2}):(\d{2}):(\d{2})/.exec(all);
       if(dm)date=new Date(+dm[1],+dm[2]-1,+dm[3]);
-      if(sm)start=sec(sm);
+      if(sm){start=sec(sm);fin=(+sm[4])*3600+(+sm[5])*60+(+sm[6])}
       H=heads(rows)||H;
       const out=[];
       if(H)for(const r of rows){
-        let t=null,e=null,ev='';
+        let t=null,e=null,ev='',body='';
         for(const i of r.it){
           const c=colOf(H,i),m=TM.exec(i.s);
           if(c==='timing'&&m&&t==null)t=sec(m);
           else if(c==='end'&&m&&e==null)e=sec(m);
           else if(c==='event')ev=ev||i.s;
+          else if(c==='body')body+=(body?' ':'')+i.s;
         }
-        if(t!=null||e!=null||ev)out.push({t,e,ev});
+        if(t!=null||e!=null||ev)out.push({t,e,ev,body});
       }
       /* 24時を過ぎた番組: 1:00 → 25:00 にして、日付は前の日 */
-      let d=date,s=start;
+      let d=date,s=start,f=fin;
       if(s!=null&&s<5*3600){s+=24*3600;if(d){d=new Date(d);d.setDate(d.getDate()-1)}}
-      doc.pages.push({date:d,start:s,rows:out,head:!!H});
+      if(f!=null&&s!=null&&f<s)f+=24*3600;
+      doc.pages.push({date:d,start:s,fin:f,rows:out,head:!!H});
     }
     if(!any)doc.err='文字がない';
     else if(!doc.pages.some(p=>p.head))doc.err='表が見つからない';
@@ -126,56 +145,82 @@ async function readPdf(file){
 
 /* 曲とアナ尻を拾う */
 function pick(doc,day){
-  const L=[];let use=0,other=null;
+  const G=[];let other=null;
   /* ページをまたいで、番組(放送時間)ごとに行をつなげる */
   const groups=[];
   for(const p of doc.pages){
     const g=groups[groups.length-1];
     if(g&&g.start===p.start&&+g.date===+p.date)g.rows.push(...p.rows);
-    else groups.push({date:p.date,start:p.start,rows:[...p.rows]});
+    else groups.push({date:p.date,start:p.start,fin:p.fin,rows:[...p.rows]});
   }
   for(const g of groups){
     if(g.start==null)continue;
     if(g.date&&ymd(g.date)!==day){other=g.date;continue}
-    use++;
     const abs=t=>t<g.start?g.start+t:t;   /* 番組の頭からの時間なら、放送時間の始まりを足す */
+    const L=[];
     g.rows.forEach((r,k)=>{
-      const ev=r.ev;
-      if(/^M$/i.test(ev)){
-        if(r.t==null){L.push({s:-1,txt:'曲 ? ?'});return}
-        const a=abs(r.t);let b=null;
-        if(r.e!=null)b=abs(r.e);
-        else{const n=g.rows.slice(k+1).find(x=>x.t!=null&&abs(x.t)>a);if(n)b=abs(n.t)}
-        L.push({s:a,txt:'曲 '+fmt(a)+' '+(b!=null?fmt(b):'?')});
-      }else if(/^(AN|アナ)尻$/i.test(ev)){
-        L.push({s:r.t!=null?abs(r.t):-1,txt:'確定 '+(r.t!=null?fmt(abs(r.t)):'?')+' アナ尻'});
+      if(/^M$/i.test(r.ev)){
+        const o={k:'S',name:r.body,s:-1,t:'?',e:'?',len:'',memo:'',bad:true};
+        if(r.t==null){o.memo='時刻が読めない'}
+        else{
+          const a=abs(r.t);let b=null;o.s=a;o.t=fmt(a);
+          if(r.e!=null){b=abs(r.e);o.memo='End'}
+          else{const n=g.rows.slice(k+1).find(x=>x.t!=null&&abs(x.t)>a);if(n){b=abs(n.t);o.memo='次の行まで'}}
+          if(b!=null&&b>a){o.e=fmt(b);o.len=Math.floor((b-a)/60)+':'+String((b-a)%60).padStart(2,'0');o.bad=false}
+          else o.memo='曲明けが読めない';
+        }
+        o.txt='曲 '+o.t+' '+o.e;L.push(o);
+      }else if(/^(AN|アナ)尻$/i.test(r.ev)){
+        const o={k:'F',name:'アナ尻',s:-1,t:'?',e:'',len:'',memo:'',bad:true};
+        if(r.t!=null){o.s=abs(r.t);o.t=fmt(o.s);o.bad=false}else o.memo='時刻が読めない';
+        o.txt='確定 '+o.t+' アナ尻';L.push(o);
       }
     });
+    const hm=x=>fmt(x).slice(0,5);
+    G.push({head:hm(g.start)+(g.fin!=null?'〜'+hm(g.fin):''),s:g.start,L,nodate:!g.date});
   }
-  return {L,use,other,nodate:groups.some(g=>!g.date)};
+  return {G,other};
 }
 
+function cell(tag,cl,tx){const e=document.createElement(tag);if(cl)e.className=cl;e.textContent=tx;return e}
+let COPY='';
 function draw(){
-  const day=$('day').value,F=$('files');F.textContent='';
-  const seen=new Set(),all=[];let nOk=0,nS=0,nA=0;
+  const day=$('day').value,F=$('files'),T=$('tbl');F.textContent='';T.textContent='';
+  const seen=new Set(),all=[],shown=[];let nS=0,nA=0;
   for(const d of DOCS){
     const e=document.createElement('div');e.className='fl';
-    const a=document.createElement('span');a.textContent=d.name;
-    const b=document.createElement('span');
+    const b=cell('span','','');
     if(d.err){e.classList.add('bad');b.textContent=d.err}
     else{
       const r=pick(d,day);
-      if(!r.use){e.classList.add('off');b.textContent=r.other?'別の日('+(r.other.getMonth()+1)+'/'+r.other.getDate()+')':'入れない'}
+      if(!r.G.length){e.classList.add('off');b.textContent=r.other?'別の日('+(r.other.getMonth()+1)+'/'+r.other.getDate()+')':'入れない'}
       else{
-        nOk++;const s=r.L.filter(x=>x.txt[0]==='曲').length,an=r.L.length-s;
-        b.textContent='曲 '+s+'・アナ尻 '+an+(r.nodate?'(日付なし)':'');
-        for(const x of r.L)if(!seen.has(x.txt)){seen.add(x.txt);all.push(x);x.txt[0]==='曲'?nS++:nA++}
+        let s=0,an=0;
+        for(const g of r.G){
+          const L=g.L.filter(x=>!seen.has(x.txt));L.forEach(x=>{seen.add(x.txt);all.push(x);x.k==='S'?nS++:nA++});
+          g.L.forEach(x=>x.k==='S'?s++:an++);
+          shown.push({name:d.name,head:g.head,s:g.s,L});
+        }
+        b.textContent='曲 '+s+'・アナ尻 '+an+(r.G.some(g=>g.nodate)?'(日付なし)':'');
       }
     }
-    e.append(a,b);F.append(e);
+    e.append(cell('span','',d.name),b);F.append(e);
   }
+  /* 人が見る一覧: 番組ごと、時刻の順 */
+  shown.sort((a,b)=>a.s-b.s);
+  for(const g of shown){
+    const h=document.createElement('div');h.className='gh';h.append(cell('b','',g.name),cell('span','',g.head));T.append(h);
+    if(!g.L.length){T.append(cell('div','none','曲・アナ尻なし'));continue}
+    for(const x of [...g.L].sort((a,b)=>a.s-b.s)){
+      const r=document.createElement('div');r.className='tr'+(x.bad?' bad':'');
+      r.append(cell('span',x.k==='S'?'kS':'kF',x.k==='S'?'曲':'確定'),cell('span','',x.t),cell('span','te',x.e),cell('span','tl',x.len),cell('span','tn',x.name),cell('span','tm',x.memo));
+      T.append(r);
+    }
+  }
+  if(!shown.length)T.append(cell('div','none',DOCS.length?'拾えたものがありません':'PDFを入れると、ここに一覧が出ます'));
   all.sort((a,b)=>a.s-b.s);
-  $('out').value=all.map(x=>x.txt).join('\n');
+  COPY=all.map(x=>x.txt).join('\n');$('out').textContent=COPY||'(なし)';
+  $('copy').disabled=!COPY;
   $('sum').textContent=DOCS.length?'PDF '+DOCS.length+' 件/曲 '+nS+'・アナ尻 '+nA:'';
   $('raw').textContent=DOCS.map(d=>'■ '+d.name+'\n'+(d.raw||'(なし)')).join('\n');
 }
@@ -194,13 +239,14 @@ async function take(list){
 $('pick').onclick=()=>$('file').click();
 $('file').onchange=e=>{take(e.target.files);e.target.value=''};
 $('day').onchange=draw;
+draw();
 /* 画面のどこに落としても受け取る(ブラウザがPDFを開いてしまわないように) */
 addEventListener('dragover',e=>{e.preventDefault();$('drop').classList.add('on')});
 addEventListener('dragleave',e=>{if(!e.relatedTarget)$('drop').classList.remove('on')});
 addEventListener('drop',e=>{e.preventDefault();$('drop').classList.remove('on');take(e.dataTransfer.files)});
 $('copy').onclick=async()=>{
-  const v=$('out').value;if(!v)return;
-  try{await navigator.clipboard.writeText(v)}catch(x){$('out').select();document.execCommand('copy')}
+  const v=COPY;if(!v)return;
+  try{await navigator.clipboard.writeText(v)}catch(x){const t=document.createElement('textarea');t.value=v;document.body.append(t);t.select();document.execCommand('copy');t.remove()}
   $('msg').textContent='コピーしました';setTimeout(()=>$('msg').textContent='',2000);
 };
 </script>
