@@ -96,14 +96,12 @@ button{font-family:inherit;cursor:pointer}
 .li.nx .rm{color:#7ee8c8}
 .li button{background:#1e293b;color:#cbd5e1;border:none;border-radius:4px;font-size:13px;padding:3px 0}
 /* 写真から(まとめて貼り付け) */
-#impBar{margin-left:auto;position:relative}
-/* 予備の枠と知らせは、ボタンの下に重ねて出す(ボタンの並びの高さを変えない) */
-#impUnder{position:absolute;right:0;top:100%;margin-top:4px;display:flex;flex-direction:column;align-items:flex-end;gap:4px;z-index:5;white-space:nowrap}
-#impBar .bs{display:flex;gap:6px}
-#impPaste{background:#1d4ed8;color:#fff;border-color:#1d4ed8}
-/* 貼り付けボタンで読めなかったときだけ出す、予備の貼り付け枠(書き直しはしない。貼ったらすぐ一覧) */
-#impBox{display:none;width:200px;height:34px;box-sizing:border-box;background:#020617;color:#94a3b8;border:1px dashed #64748b;border-radius:6px;padding:6px 8px;font-size:12px;resize:none}
-#impBox.on{display:block}
+#impBar{margin-left:auto;position:relative;display:flex;gap:6px;align-items:center}
+/* 知らせは、ボタンの下に重ねて出す(ボタンの並びの高さを変えない) */
+#impUnder{position:absolute;right:0;top:100%;margin-top:4px;z-index:5;white-space:nowrap}
+/* 貼り付け枠: いつも見えている。貼ったらすぐ確認の一覧(枠の中の文字は書き直さない) */
+#impBox{width:150px;height:34px;box-sizing:border-box;background:#020617;color:#94a3b8;border:1px dashed #64748b;border-radius:6px;padding:8px;font-size:12px;resize:none;overflow:hidden;font-family:inherit}
+#impBox:focus{outline:none;border-color:#3b82f6;border-style:solid}
 .ib{background:#1e293b;color:#cbd5e1;border:1px solid #475569;border-radius:8px;padding:6px 12px;font-size:13px;font-weight:700}
 #impMsg{font-size:13px;color:#7ee8c8;background:#080d16;padding:0 4px;border-radius:4px}
 #impMsg:empty{display:none}
@@ -143,7 +141,7 @@ button{font-family:inherit;cursor:pointer}
  <div id="iTop"><div class="box" id="iClk"></div><span id="iSt"></span></div>
  <div class="row"><span class="lb">時刻</span><input class="in" id="t" inputmode="numeric" placeholder="hhmmss" maxlength="6" autocomplete="off"><span class="pre" id="tP">--:--:--</span>
   <span class="lb">曲明け</span><input class="in" id="e" inputmode="numeric" placeholder="hhmmss" maxlength="6" autocomplete="off"><span class="pre" id="eP">--:--:--</span></div>
- <div class="row"><button class="kb cF" data-k="F">確定</button><button class="kb cC" data-k="C">Q CM</button><button class="kb cS" data-k="S">曲入り</button><span id="err"></span><div id="impBar"><div class="bs"><button class="ib" id="impCopy">頼み文をコピー</button><button class="ib" id="impPaste">貼り付け</button></div><div id="impUnder"><textarea id="impBox" placeholder="ここに貼る(Ctrl+V)" spellcheck="false"></textarea><span id="impMsg"></span></div></div></div>
+ <div class="row"><button class="kb cF" data-k="F">確定</button><button class="kb cC" data-k="C">Q CM</button><button class="kb cS" data-k="S">曲入り</button><span id="err"></span><div id="impBar"><button class="ib" id="impCopy">頼み文をコピー</button><textarea id="impBox" placeholder="答えをここに貼る" spellcheck="false"></textarea><div id="impUnder"><span id="impMsg"></span></div></div></div>
  <div id="imp">
   <div id="impSum"></div>
   <div id="impL"></div>
@@ -589,7 +587,7 @@ function impAdd(){
 function impNote(t){$('impMsg').textContent=t;clearTimeout(impNote.h);impNote.h=setTimeout(()=>$('impMsg').textContent='',5000)}
 /* 読み込んだ文を一覧にする。読める行が1つもなければ開かない */
 function impTake(tx){
-  $('impBox').classList.remove('on');$('impBox').value='';
+  $('impBox').value='';$('impBox').blur();
   if(!/^\s*(確定|Q|曲)\s/m.test(tx||'')){impNote('コピーした中に、読める行がありません');return}
   impParse(tx);
 }
@@ -604,12 +602,7 @@ if(isIn){
   ['t','e'].forEach(i=>$(i).addEventListener('input',()=>{$(i).value=$(i).value.replace(/\D/g,'');pre()}));
   document.querySelectorAll('.kb').forEach(b=>b.onclick=()=>add(b.dataset.k));
   $('impCopy').onclick=impCopy;
-  /* 「貼り付け」: コピーしてあるClaudeの答えを読んで、確認の一覧を開く。読めないとき(許可されないなど)は、予備の貼り付け枠を出す */
-  $('impPaste').onclick=()=>{
-    const box=()=>{$('impBox').classList.add('on');$('impBox').focus();impNote('ここに貼ってください')};
-    if(!(navigator.clipboard&&navigator.clipboard.readText)){box();return}
-    navigator.clipboard.readText().then(impTake,box);
-  };
+  /* 貼り付け枠に貼ったら、確認の一覧を開く */
   $('impBox').addEventListener('paste',e=>{e.preventDefault();impTake((e.clipboardData||window.clipboardData).getData('text')||'')});
   $('impBox').addEventListener('input',()=>{$('impBox').value=''});
   $('impGo').onclick=impAdd;
