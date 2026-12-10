@@ -30,8 +30,8 @@ button:disabled{opacity:.45;cursor:default}
 .th,.tr{display:grid;grid-template-columns:70px 104px 132px 64px minmax(0,1fr);align-items:center;padding:0 8px}
 .th{font-size:12px;color:#64748b;padding:0 15px}
 #tbl{background:#0f172a;border:1px solid #475569;border-radius:8px;padding:2px 6px 8px;min-height:120px}
-.gh{display:flex;gap:14px;padding:10px 8px 4px;font-size:13px;color:#94a3b8;border-bottom:1px solid #334155}
-.gh b{color:#cbd5e1}
+.gh{display:flex;gap:12px;margin-top:6px;padding:4px 8px;border-radius:4px;background:#1e293b;font-size:13px;color:#94a3b8}
+.gh b{color:#cbd5e1;font-weight:700}
 .tr{height:36px;border-bottom:1px solid #1e293b;font-size:16px;font-weight:700}
 .tr span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tr .kS{color:#d9b46a}.tr .kF{color:#7ee8c8}.tr .te{color:#cbd5e1}.tr .te.nx{color:#64748b}
@@ -181,6 +181,8 @@ function pick(doc,day){
   return {G,other};
 }
 
+/* 見出し用に短く: 英数字だけの部分(局の記号・日付・時刻)を外して、8文字まで */
+function short(n){n=n.replace(/\.pdf$/i,'');const w=n.split(/[_\s]+/).filter(x=>x&&!/^[A-Za-z0-9-]+$/.test(x)).join(' ')||n;return w.length>8?w.slice(0,8)+'…':w}
 function cell(tag,cl,tx){const e=document.createElement(tag);if(cl)e.className=cl;e.textContent=tx;return e}
 let COPY='';
 function draw(){
@@ -208,7 +210,7 @@ function draw(){
   /* 人が見る一覧: 番組ごと、時刻の順 */
   shown.sort((a,b)=>a.s-b.s);
   for(const g of shown){
-    const h=document.createElement('div');h.className='gh';h.append(cell('b','',g.name),cell('span','',g.head));T.append(h);
+    const h=document.createElement('div');h.className='gh';h.title=g.name;h.append(cell('span','',g.head),cell('b','',short(g.name)));T.append(h);
     if(!g.L.length){T.append(cell('div','none','曲・アナ尻なし'));continue}
     for(const x of [...g.L].sort((a,b)=>a.s-b.s)){
       const r=document.createElement('div');r.className='tr'+(x.bad?' bad':'');
