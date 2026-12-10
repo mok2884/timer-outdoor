@@ -71,6 +71,7 @@ button{font-family:inherit;cursor:pointer}
 .i #iw{display:flex}
 #iTop{display:flex;justify-content:center;align-items:center;gap:12px;margin-bottom:14px}
 #iTop .box{font-size:56px}
+#iTop{position:relative}#pdfLk{position:absolute;right:0;top:0;background:#1e293b;color:#cbd5e1;border:1px solid #475569;border-radius:8px;padding:6px 12px;font-size:13px;font-weight:700;text-decoration:none}#pdfLk:hover{border-color:#94a3b8}
 .in{background:#0f172a;color:#e2e8f0;border:1px solid #475569;border-radius:8px;padding:8px 10px;font-family:inherit;font-weight:700;font-size:22px;width:118px;letter-spacing:.04em}
 .in.bad{border-color:#ef4444;background:#3a1010}
 .row{display:flex;gap:8px;align-items:center;margin-bottom:10px}
@@ -138,7 +139,7 @@ button{font-family:inherit;cursor:pointer}
 </div>
 
 <div id="iw">
- <div id="iTop"><div class="box" id="iClk"></div><span id="iSt"></span></div>
+ <div id="iTop"><div class="box" id="iClk"></div><span id="iSt"></span><a id="pdfLk" href="conv.html" target="_blank" rel="noopener">PDFから ↗</a></div>
  <div class="row"><span class="lb">時刻</span><input class="in" id="t" inputmode="numeric" placeholder="hhmmss" maxlength="6" autocomplete="off"><span class="pre" id="tP">--:--:--</span>
   <span class="lb">曲明け</span><input class="in" id="e" inputmode="numeric" placeholder="hhmmss" maxlength="6" autocomplete="off"><span class="pre" id="eP">--:--:--</span></div>
  <div class="row"><button class="kb cF" data-k="F">確定</button><button class="kb cC" data-k="C">Q CM</button><button class="kb cS" data-k="S">曲入り</button><span id="err"></span><div id="impBar"><button class="ib" id="impCopy">頼み文をコピー</button><textarea id="impBox" placeholder="答えをここに貼る" spellcheck="false"></textarea><div id="impUnder"><span id="impMsg"></span></div></div></div>
