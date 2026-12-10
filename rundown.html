@@ -95,6 +95,29 @@ button{font-family:inherit;cursor:pointer}
 .li.nx{background:rgba(255,255,255,.1)}
 .li.nx .rm{color:#7ee8c8}
 .li button{background:#1e293b;color:#cbd5e1;border:none;border-radius:4px;font-size:13px;padding:3px 0}
+/* 写真から(まとめて貼り付け) */
+#impBar{display:flex;gap:8px;align-items:center;margin-top:10px}
+.ib{background:#1e293b;color:#cbd5e1;border:1px solid #475569;border-radius:8px;padding:6px 12px;font-size:13px;font-weight:700}
+#impMsg{font-size:13px;color:#7ee8c8}
+#imp{display:none;margin-top:8px;background:#0b1222;border:1px solid #1e293b;border-radius:8px;padding:10px}
+#imp.on{display:block}
+#impT{width:100%;box-sizing:border-box;height:72px;background:#020617;color:#e2e8f0;border:1px solid #334155;border-radius:6px;padding:6px 8px;font:13px/1.4 monospace;resize:vertical}
+#impSum{display:flex;gap:14px;margin:8px 0 6px;font-size:13px;color:#94a3b8;flex-wrap:wrap}
+#impSum b{color:#e2e8f0}
+#impL{max-height:34vh;overflow-y:auto;border:1px solid #1e293b;border-radius:6px}
+.pr{display:grid;grid-template-columns:24px 52px 96px minmax(0,1fr) 112px;gap:6px;align-items:center;padding:4px 6px;border-bottom:1px solid #1e293b;font-size:14px}
+.pr:last-child{border-bottom:none}
+.pr input[type=text]{background:#020617;color:inherit;border:1px solid #334155;border-radius:5px;padding:2px 6px;font:inherit;font-variant-numeric:tabular-nums;height:26px;box-sizing:border-box;width:100%;min-width:0}
+.pk{font-size:12px;font-weight:700;border-radius:4px;padding:2px 0;text-align:center}
+.pkF{background:#334155;color:#f1f5f9}.pkC{background:#5b2320;color:#f4b0aa}.pkS{background:#4a3a14;color:#f0d79a}
+.ps{font-size:12px}
+.pr.ok .ps{color:#7ee8c8}
+.pr.bad{background:rgba(239,68,68,.12)}.pr.bad .ps{color:#fca5a5}.pr.bad input.pt{border-color:#ef4444}
+.pr.off{opacity:.45}.pr.off .ps{color:#94a3b8}
+#impB{display:flex;gap:8px;align-items:center;margin-top:8px}
+#impGo{background:#1d4ed8;color:#fff;border:none;border-radius:8px;padding:7px 16px;font-size:14px;font-weight:700}
+#impGo[aria-disabled=true]{background:#334155;color:#94a3b8}
+#impErr{font-size:13px;color:#fca5a5}
 #all{position:relative;overflow:hidden;align-self:flex-start;margin-top:12px;background:#3f1d24;color:#fca5a5;border:none;border-radius:8px;padding:8px 14px;font-size:13px;font-weight:700;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 #all .af{position:absolute;left:0;top:0;bottom:0;width:0;background:rgba(255,255,255,.25)}
 #all span{position:relative}
@@ -115,6 +138,13 @@ button{font-family:inherit;cursor:pointer}
   <span class="lb">曲明け</span><input class="in" id="e" inputmode="numeric" placeholder="hhmmss" maxlength="6" autocomplete="off"><span class="pre" id="eP">--:--:--</span></div>
  <div class="row"><button class="kb cF" data-k="F">確定</button><button class="kb cC" data-k="C">Q CM</button><button class="kb cS" data-k="S">曲入り</button><span id="err"></span></div>
  <div id="pl"></div>
+ <div id="impBar"><button class="ib" id="impOpen">写真から(まとめて貼り付け)</button><button class="ib" id="impCopy">頼み文をコピー</button><span id="impMsg"></span></div>
+ <div id="imp">
+  <textarea id="impT" spellcheck="false" placeholder="Claudeの答えをここに貼る"></textarea>
+  <div id="impSum"></div>
+  <div id="impL"></div>
+  <div id="impB"><button id="impGo" aria-disabled="true">追加</button><button class="ib" id="impX">やめる</button><span id="impErr"></span></div>
+ </div>
  <button id="all"><div class="af"></div><span>全部消す(長押し)</span></button>
 </div>
 
@@ -325,8 +355,9 @@ let D={};
 onValue(R('my'),s=>{D=s.val()||{};lastV=null;lastI=null;draw()},()=>{});
 const items=()=>Object.entries(D).filter(([k,v])=>v&&typeof v.t==='number').map(([id,v])=>({id,...v,old:v.t<1e9,t:absT(v.t),e:typeof v.e==='number'?absT(v.e):undefined})).sort((a,b)=>a.t-b.t);
 const endOf=x=>x.k==='S'&&typeof x.e==='number'?x.e:x.t;
-/* 直前に終わった確定(なければ null) */
-const curF=n=>{let c=null;items().forEach(x=>{if(x.k==='F'&&x.t<=n)c=x});return c};
+/* 直前に終わった確定(なければ null)
+   アナ尻では変わらない。JON は、直前の確定が XX のときだけ変わる(ベースのまま時報が鳴るだけの JON では変わらない) */
+const curF=n=>{let c=null,pv=null;items().forEach(x=>{if(x.k!=='F'||x.t>n)return;const m=x.n||'';const skip=m==='アナ尻'||(m==='JON'&&!(pv&&pv.n==='XX'));pv=x;if(!skip)c=x});return c};
 const KD={F:['','確定','cF'],C:['Q','Q CM','cC'],S:['M','曲入り','cS']};
 
 /* ===== 子機 ===== */
@@ -416,21 +447,28 @@ function drawInput(n){
   const byId={};it.forEach(x=>byId[x.id]=x);
   L.querySelectorAll('.li').forEach(r=>{const x=byId[r.dataset.id];const e=r.querySelector('.rm');if(e)e.textContent=x?rem(tgt(x)-n):''});
 }
+/* 放送の日の中の時刻(秒)を、日付つきにする。過ぎた時刻なら null */
+function toAbs(ts){
+  const nb=bNow(),nA=nowAbs();
+  /* 今日(放送の日)の時刻として、日付つきにする */
+  let t=midS(bIdx(nowMs()))+ts;
+  /* 23時間半より先は、打ち間違い(もう過ぎた時刻)とみなす */
+  if(t>nA+23.5*3600)return null;
+  if(t<=nA){
+    /* 夜中の0時を過ぎた後に、5:00〜23:59 を打ったら、次の放送の日の分 */
+    if(nb>=DAY&&ts<DAY)t+=DAY;
+    else return null;
+  }
+  return t;
+}
 function bad(id,msg){$(id).classList.add('bad');$('err').textContent=msg||''}
 function add(k){
   $('err').textContent='';['t','e'].forEach(i=>$(i).classList.remove('bad'));
   if(off===null&&!anchor)return;
-  const nb=bNow(),nA=nowAbs(),ts=parse($('t').value);
+  const ts=parse($('t').value);
   if(ts==null){bad('t','時刻を入れてください');return}
-  /* 今日(放送の日)の時刻として、日付つきにする */
-  let t=midS(bIdx(nowMs()))+ts;
-  /* 23時間半より先は、打ち間違い(もう過ぎた時刻)とみなす */
-  if(t>nA+23.5*3600){bad('t','過ぎた時刻です');return}
-  if(t<=nA){
-    /* 夜中の0時を過ぎた後に、5:00〜23:59 を打ったら、次の放送の日の分 */
-    if(nb>=DAY&&ts<DAY)t+=DAY;
-    else{bad('t','過ぎた時刻です');return}
-  }
+  const t=toAbs(ts);
+  if(t==null){bad('t','過ぎた時刻です');return}
   const o={k,t};
   if(k==='S'){
     const es=parse($('e').value);
@@ -443,10 +481,120 @@ function add(k){
     .then(()=>{$('t').value='';$('e').value='';pre();$('t').focus()})
     .catch(e=>{$('err').textContent='保存できません: '+(e.code||e.message)});
 }
+/* ===== 写真から(まとめて貼り付け) =====
+   スマホのClaudeに写真とこの頼み文を送る → 答えをここに貼る → 一覧で確かめて追加 */
+const PROMPT=`添付の写真は「放送進行表」です。写真は1枚でも何枚でもかまいません。次の決まりで行を拾い、結果だけをコードブロック1つにまとめて返してください。説明はいりません。
+
+【拾うもの】
+1. スタジオの確定：AS欄にS番号(S2、S3など)がある行は、すべて拾う。名前はそのS番号にする。S番号は丸で囲まれていたり、手書きのチェックで隠れていたりすることがあるので、よく見る。
+2. 完パケの確定：AS欄がPG1などの行は、すべて拾う。名前は、すぐ上の見出しの番組名にする(副題は入れない。20文字まで)。
+3. Q CM：TR欄にQがある行、またはMD欄がCLの行。どちらか片方だけでもQ CMとする。
+ ・完パケの番組の中のものだけ拾う。スタジオの番組の中のものは拾わない。
+ ・時刻は、印刷の時刻ではなく、右側のDAFアドレス欄の下の手書きの4桁(分'秒)を使う。印刷の時刻の「時」を付けて6桁にする。時をまたぐときは、印刷の時刻にいちばん近くなる時にする。
+ ・手書きが読めないときは、時刻の後ろに「?」を付ける。
+4. 番組の終わり：1と2の行のあと、Q CMを飛ばして、次に来る行を必ず拾う。
+ ・その行がCMなら、名前は「CM」にする。CMが続いていても、拾うのは最初の1行だけ。
+ ・その行がXXやPGの行なら、5や2の決まりの名前にする(同じ行を2回書かない)。
+5. XXとJON：名前は「XX」「JON」にする。
+6. 曲：右側の手書きで、3つの数字が縦に並び、いちばん下がかっこ付きのもの。上が曲入り、真ん中が曲明け、かっこの中が曲尺(分'秒)。
+ ・曲入りと曲明けは4桁(分'秒)なので、横にある行の時刻から「時」を決めて6桁にする。
+ ・曲明けから曲入りを引いた長さが、かっこの中の曲尺と合うか確かめる。合わないときや読めないときは、時刻の後ろに「?」を付ける。
+7. アナ尻：丸で囲んだ数字(秒)は、番組のアナ尻からCMに入るまでの秒数。近くの番組の、4で拾った「番組の終わり」の時刻から、その秒数を引いた時刻を拾う。名前は「アナ尻」にする。どの番組のものかわからないときは、時刻の後ろに「?」を付ける。
+
+【拾わないもの】
+時報、リマークス、DAF枠ID、スポンサー名、上にない手書きのメモ、そのほか上にないものすべて。
+
+【書き方】
+1行に1つ、時刻の順に並べる。24時を過ぎた時刻は、紙のとおり「25:10:00」と書く。曲は、曲入りと曲明けを並べて書く。
+例：
+確定 21:30:00 有楽町KAWAII LAB.
+Q 21:34:15
+曲 21:43:17 21:44:20
+確定 21:48:18 アナ尻
+確定 21:48:58 CM`;
+let IMP=[];
+/* 「21:05:19」の形だけ受け付ける(? が付いていたら直してもらう) */
+const hms=v=>{const m=/^(\d{1,2}):(\d{2}):(\d{2})$/.exec(v||'');if(!m||+m[1]>28||+m[2]>59||+m[3]>59)return null;return parse(m[1].padStart(2,'0')+m[2]+m[3])};
+function impParse(){
+  IMP=$('impT').value.split(/\r?\n/).map(l=>l.trim()).filter(l=>l&&!/^```/.test(l)).map(l=>{
+    const w=l.split(/\s+/);let k=null;
+    if(w[0]==='確定')k='F';else if(/^Q/i.test(w[0]))k='C';else if(w[0]==='曲')k='S';
+    if(!k)return {junk:l};
+    if(k==='C'&&/^CM$/i.test(w[1]||''))w.splice(1,1);
+    return {k,t:w[1]||'',e:k==='S'?(w[2]||''):'',n:k==='F'?w.slice(2).join(' ').slice(0,20):'',on:true};
+  });
+  impDraw();
+}
+/* 1行ずつ確かめる: [色, 理由, 入れる中身] */
+function impCheck(r,seen){
+  if(r.junk)return ['off','読めない行'];
+  if(!r.on)return ['off','入れない'];
+  const ts=hms(r.t);if(ts==null)return ['bad',/\?/.test(r.t)?'時刻を確かめて直す':'時刻の形が違う'];
+  const t=toAbs(ts);if(t==null)return ['off','過ぎている'];
+  const o={k:r.k,t};
+  if(r.k==='S'){const es=hms(r.e);if(es==null)return ['bad',/\?/.test(r.e)?'曲明けを確かめて直す':'曲明けの形が違う'];const e=t-bsec(t)+es;if(e<=t)return ['bad','曲明けが曲入りより前'];o.e=e}
+  if(r.k==='F'&&r.n)o.n=r.n;
+  /* 同じ種類・同じ時刻・同じ名前なら、二重に入れない(JON と番組の頭のように、同じ時刻で名前が違うものは入れる) */
+  const key=r.k+t+'|'+(o.n||'');
+  if(items().some(x=>x.k===r.k&&x.t===t&&(x.n||'')===(o.n||'')))return ['off','入力済み'];
+  if(seen.has(key))return ['off','同じ行がある'];
+  seen.add(key);return ['ok','追加する',o];
+}
+function impDraw(){
+  const L=$('impL');L.textContent='';const seen=new Set();let ok=0,bd=0,of=0;
+  const K={F:['pkF','確定'],C:['pkC','Q CM'],S:['pkS','曲']};
+  IMP.forEach(r=>{
+    const [c,tx]=impCheck(r,seen);if(c==='ok')ok++;else if(c==='bad')bd++;else of++;
+    const e=document.createElement('div');e.className='pr '+c;
+    const cb=document.createElement('input');cb.type='checkbox';cb.checked=!r.junk&&r.on;cb.disabled=!!r.junk;cb.onchange=()=>{r.on=cb.checked;impDraw()};
+    const k=document.createElement('span');
+    const inp=(v,cl,f,ph)=>{const i=document.createElement('input');i.type='text';i.className=cl;i.value=v;i.autocomplete='off';if(ph)i.placeholder=ph;i.onchange=()=>{f(i.value.trim());impDraw()};return i};
+    if(r.junk){k.className='pk';k.textContent='?';const t=document.createElement('span');t.style.cssText='grid-column:span 2;color:#94a3b8;overflow:hidden;text-overflow:ellipsis;white-space:nowrap';t.textContent=r.junk;e.append(cb,k,t)}
+    else{
+      k.className='pk '+K[r.k][0];k.textContent=K[r.k][1];
+      const t=inp(r.t,'pt',v=>r.t=v);
+      let n;
+      if(r.k==='F')n=inp(r.n,'',v=>r.n=v.slice(0,20),'確定');
+      else if(r.k==='S'){n=inp(r.e,'pt',v=>r.e=v,'曲明け');if(!hms(r.e))n.style.borderColor='#ef4444'}
+      else{n=document.createElement('span')}
+      if(r.k==='F')n.maxLength=20;
+      e.append(cb,k,t,n);
+    }
+    const s=document.createElement('span');s.className='ps';s.textContent=tx;e.appendChild(s);
+    L.appendChild(e);
+  });
+  $('impSum').innerHTML='';
+  [['追加する',ok,'#7ee8c8'],['直す',bd,'#fca5a5'],['入れない',of,'#94a3b8']].forEach(([a,b,c])=>{const d=document.createElement('span');const m=document.createElement('span');m.style.color=c;m.textContent='● ';const v=document.createElement('b');v.textContent=b;d.append(m,a+' ',v);$('impSum').appendChild(d)});
+  $('impGo').textContent='追加('+ok+'件)';
+  $('impGo').setAttribute('aria-disabled',bd>0||!ok?'true':'false');
+  $('impErr').textContent=bd?'赤い行を直すか、チェックを外すと追加できます':'';
+}
+function impAdd(){
+  if($('impGo').getAttribute('aria-disabled')==='true')return;
+  /* 押した瞬間に、もう一度確かめる(その間に時刻が過ぎたものは入れない) */
+  const seen=new Set(),os=[];let bd=0;
+  IMP.forEach(r=>{const [c,,o]=impCheck(r,seen);if(c==='ok')os.push(o);if(c==='bad')bd++});
+  if(bd||!os.length){impDraw();return}
+  $('impGo').setAttribute('aria-disabled','true');
+  Promise.all(os.map((o,i)=>set(R('my/m'+Date.now().toString(36)+i.toString(36)+Math.random().toString(36).slice(2,6)),o)))
+    .then(()=>{impClose();$('impMsg').textContent=os.length+'件追加しました';setTimeout(()=>$('impMsg').textContent='',5000)})
+    .catch(e=>{$('impErr').textContent='保存できません: '+(e.code||e.message);impDraw()});
+}
+function impClose(){$('impT').value='';IMP=[];$('imp').classList.remove('on');$('impL').textContent='';$('impSum').textContent=''}
+function impCopy(){
+  const done=()=>{$('impMsg').textContent='頼み文をコピーしました';setTimeout(()=>$('impMsg').textContent='',4000)};
+  const old=()=>{const a=document.createElement('textarea');a.value=PROMPT;a.style.cssText='position:fixed;opacity:0';document.body.appendChild(a);a.select();try{document.execCommand('copy');done()}catch(_){$('impMsg').textContent='コピーできませんでした'}a.remove()};
+  if(navigator.clipboard&&window.isSecureContext)navigator.clipboard.writeText(PROMPT).then(done,old);else old();
+}
 function pre(){['t','e'].forEach(i=>{const v=parse($(i).value);$(i+'P').textContent=v==null?'--:--:--':fmt(v);$(i).classList.remove('bad')});$('err').textContent=''}
 if(isIn){
   ['t','e'].forEach(i=>$(i).addEventListener('input',()=>{$(i).value=$(i).value.replace(/\D/g,'');pre()}));
   document.querySelectorAll('.kb').forEach(b=>b.onclick=()=>add(b.dataset.k));
+  $('impOpen').onclick=()=>{$('imp').classList.toggle('on');if($('imp').classList.contains('on'))$('impT').focus()};
+  $('impCopy').onclick=impCopy;
+  $('impT').addEventListener('input',impParse);
+  $('impGo').onclick=impAdd;
+  $('impX').onclick=impClose;
   /* 全部消す: 1秒長押し */
   const A=$('all'),f=A.querySelector('.af');let h=null;
   const rel=()=>{clearTimeout(h);f.style.transition='none';f.style.width='0'};
