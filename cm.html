@@ -31,8 +31,8 @@ header{display:flex;align-items:center;gap:16px;padding:10px 18px;border-bottom:
 #ptc .chip{width:56px;font-size:8px;letter-spacing:.02em;line-height:1.3;text-align:center;padding:2px 0;border-radius:4px;overflow:hidden}
 #display{display:flex;align-items:center;justify-content:center;font-size:4.4rem;border:3px solid #d9d9d9;border-radius:.114em;padding:.3em .42em;background:#000;box-shadow:0 0 .0732em rgba(217,217,217,.8)}
 #display svg{display:block;height:.7485em;width:auto;overflow:visible}
-#modeSw{margin-left:auto;display:flex;gap:0}
-#modeSw button{border-radius:0;background:#111827;color:#64748b;font-weight:600;font-size:13px;padding:5px 16px}
+#modeSw{margin-left:auto;display:flex;gap:0;flex:none}
+#modeSw button{white-space:nowrap;border-radius:0;background:#111827;color:#64748b;font-weight:600;font-size:13px;padding:5px 16px}
 #modeSw button:first-child{border-radius:5px 0 0 5px}
 #modeSw button:last-child{border-radius:0 5px 5px 0}
 #modeSw button.on{background:#cbd5e1;color:#0b1220}
@@ -87,6 +87,24 @@ textarea{width:100%;height:90px;margin:6px 0;font-family:monospace;font-size:13p
 #ctlBtn{position:relative;overflow:hidden;border:4px solid #fff;border-radius:16px;padding:22px 40px;font-size:34px;line-height:1;cursor:pointer}
 /* 見るだけのときは、一覧や進行の操作を押せなくする */
 body.ro #tb,body.ro .bar,body.ro #paste,body.ro #pasteAdd,body.ro #ctrls{pointer-events:none;opacity:.55}
+/* ===== 遠隔操作中(操作権のない端末): 親(音を聞いて進行する端末)に、お願いとして送る。色をダークオレンジにして、ひと目でわかるように ===== */
+#rmt{display:none;align-items:center;gap:10px;margin-left:24px;min-width:0}
+body.rmt #rmt{display:flex}
+#rmt .pill{background:#9a3412;color:#fff;font-weight:900;font-size:20px;padding:8px 16px;border-radius:8px;letter-spacing:.06em;border:2px solid #f97316;white-space:nowrap}
+#rmt .sub{font-size:13px;color:#fed7aa;line-height:1.4;min-width:0}
+#rmt .sub b{display:block;font-weight:700}
+#rmt .sub b.ng{color:#fca5a5}
+#rmtBtn{flex:none;position:relative;overflow:hidden;background:transparent;border:1px solid #f97316;color:#fed7aa;font-size:12px;padding:4px 10px;border-radius:6px;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none;white-space:nowrap}
+#rmtFill{position:absolute;left:0;top:0;bottom:0;width:0;background:rgba(249,115,22,.45)}
+#rmtBtn span{position:relative}
+body.rmt{background:#170d04}
+body.rmt header{background:#2a1606;border-bottom:2px solid #f97316}
+body.rmt footer{border-top-color:#7c2d12}
+body.rmt th,body.rmt td.no{background:#2a1606}
+body.rmt td,body.rmt th{border-color:#7c2d12}
+body.rmt details{border-color:#7c2d12}
+/* 音の設定は親で(遠隔からは触れない) */
+body.rmt #setBox,body.rmt footer{opacity:.35;pointer-events:none}
 #ctlFill{position:absolute;left:0;top:0;bottom:0;width:0;background:rgba(255,255,255,.4)}
 #ctlBtn span{position:relative}
 #list{flex:1;min-height:0;overflow:hidden;padding:12px 0;display:flex;flex-direction:column;gap:0}
@@ -136,6 +154,7 @@ footer .chip,footer .chip.ok,footer .chip.wait{font-size:11px;padding:1px 7px;co
 <div id="ctl"><div><div id="ctlText" style="font-size:28px;margin-bottom:24px">他の端末で進行中</div><div id="ctlBtn"><div id="ctlFill"></div><span>長押しで引き継ぐ</span></div></div></div>
 <header>
   <div id="pt"><div id="ptc"><span id="pts" class="chip">--</span><span id="conn" class="chip wait">CONNECTING</span><span id="det" class="chip off">DETECT OFF</span><span id="own" class="chip">操作:確認中</span></div><div id="display"></div></div>
+  <div id="rmt"><span class="pill">遠隔操作中</span><span class="sub">親は別の端末(音を聞いて進行中)<br>触ると親に送られます<b id="rqSt"></b></span><button id="rmtBtn"><div id="rmtFill"></div><span>長押しで親になる</span></button></div>
   <div id="modeSw"><button id="mEdit" class="on">入力</button><button id="mRun">進行中</button></div>
 </header>
 <main>
@@ -156,7 +175,7 @@ footer .chip,footer .chip.ok,footer .chip.wait{font-size:11px;padding:1px 7px;co
       <textarea id="paste" spellcheck="false" placeholder="Q,,サンプルA,15&#10;確定,12:30,サンプルB,30"></textarea>
       <button id="pasteAdd">追加する</button> <button id="promptCopy" title="スマホのClaudeに、写真と一緒に送る頼み文をコピー">頼み文をコピー</button> <span id="promptMsg" class="hint" style="display:inline"></span>
     </details>
-    <details open>
+    <details open id="setBox">
       <summary>音のソースと検知の設定</summary>
       <div class="srow"><span>音のソース</span><select id="dev"><option value="">(下の「音を聞く」を押すと一覧が出ます)</option></select><span></span></div>
       <div class="srow"><span>音あり のしきい値</span><input id="sThr" type="range" min="-90" max="-10" step="1"><b id="vThr"></b></div>
@@ -300,10 +319,14 @@ onValue(ref(db,'.info/connected'),s=>{if(s.val()){setConn('CONNECTED','w');resyn
    rooms/<room>/cmowner に端末IDを書く。タイマーの操作権(owner)とは別のもの */
 let cmOwner=null,ownReady=false;
 const isOwner=()=>ownReady&&cmOwner===did;
+/* 遠隔: 親(操作権を持つ端末)が別にいる。触ったことは、お願い(rooms/<room>/cmreq)として親に送る */
+const isRemote=()=>ownReady&&cmOwner!=null&&cmOwner!==did;
+const canEdit=()=>isOwner()||isRemote();
 function ownUi(){
-  $('ctl').style.display=ownReady&&!isOwner()?'flex':'none';
-  document.body.classList.toggle('ro',!isOwner());
-  $('own').textContent=!ownReady?'操作:確認中':isOwner()?'操作:自分':'操作:他';
+  $('ctl').style.display='none';
+  document.body.classList.toggle('ro',ownReady&&!canEdit());
+  document.body.classList.toggle('rmt',isRemote());
+  $('own').textContent=!ownReady?'操作:確認中':isOwner()?'操作:自分':'操作:遠隔';
 }
 /* 操作権を書く。書けなかったときは、理由をログに出す */
 const claim=()=>set(R('cmowner'),did).catch(e=>log('操作権を書けません: '+(e.code||e.message)));
@@ -316,15 +339,15 @@ onValue(R('cmowner'),s=>{
     if(cmOwner===null&&!autoClaimed){autoClaimed=true;ownUi();claim();return}
     ownUi();
     if(!was&&isOwner()){log('操作権を持ちました(子機に送ります)');tryAdopt();publish(true)}
-    else if(was&&!isOwner()){log('操作権が他の端末に移りました');adopted=false;if(srv&&srv.s)applySrv(srv.s)}
+    else if(was&&!isOwner()){log('操作権が他の端末に移りました(遠隔操作になります)');adopted=false;if(srv&&srv.s)applySrv(srv.s)}
   }catch(e){log('操作権の処理でエラー: '+e.message)}
 },e=>log('操作権を読めません: '+(e.code||e.message)));
 /* 10秒たっても操作権の情報が届かなければ、ログに出す */
 setTimeout(()=>{if(!ownReady)log('操作権の情報が届きません(10秒)')},10000);
-{let lp=null;const fill=$('ctlFill'),btn=$('ctlBtn');
+[['ctlFill','ctlBtn'],['rmtFill','rmtBtn']].forEach(([f,b])=>{let lp=null;const fill=$(f),btn=$(b);
  const rel=()=>{clearTimeout(lp);fill.style.transition='none';fill.style.width='0'};
- btn.onpointerdown=()=>{fill.style.transition='width 1s linear';fill.style.width='100%';lp=setTimeout(()=>{claim();rel()},1000)};
- ['onpointerup','onpointerleave','onpointercancel'].forEach(e=>btn[e]=rel);}
+ btn.onpointerdown=e=>{e.preventDefault();fill.style.transition='width 1s linear';fill.style.width='100%';lp=setTimeout(()=>{claim();rel()},1000)};
+ ['onpointerup','onpointerleave','onpointercancel'].forEach(e=>btn[e]=rel);});
 onValue(ref(db,'.info/serverTimeOffset'),s=>{off=s.val()});
 onValue(R('timer'),s=>{const v=s.val()||{};T={ok:true,running:!!v.running,base:v.base||0,value:v.value||0}});
 async function resync(force){
@@ -427,12 +450,53 @@ function tryAdopt(){
   adopted=true;
   if(srv&&srv.s){applySrv(srv.s);lastPush=srv.s;log('サーバーの一覧を引き継ぎました')}
   else{log('この端末の一覧をサーバーに保存します');pushState()}
+  setTimeout(procReq,0);
 }
+/* 遠隔で欄に打っている最中は、届いた一覧で画面を描き直さない(打っている文字が消えるため)。欄を出たら描き直す */
+const typing=()=>{const a=document.activeElement;return !!a&&$('tb').contains(a)&&a.tagName==='INPUT'};
+let srvLater=false;
 onValue(R('cmdata'),s=>{
   srv=s.val();srvReady=true;
-  if(!isOwner()){if(srv&&srv.s)applySrv(srv.s)}
+  if(!isOwner()){if(srv&&srv.s){if(typing())srvLater=true;else applySrv(srv.s)}}
   else tryAdopt();
 },e=>log('一覧を読めません: '+(e.code||e.message)));
+$('tb').addEventListener('focusout',()=>{setTimeout(()=>{if(srvLater&&!typing()&&!isOwner()&&srv&&srv.s){srvLater=false;applySrv(srv.s)}},0)});
+
+/* ===== 遠隔のお願い(rooms/<room>/cmreq/<id>) =====
+   遠隔の端末: 触ったことを1件ずつ書く。親が受け取って消す。2秒たっても消えなければ「親に届いていません」
+   親: 届いたお願いを順に実行して、一覧を配り直し、お願いを消す */
+const rqPend=new Map();let rqErr='';
+const rqSeq=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+function rqUi(){
+  const el=$('rqSt');const t=performance.now();
+  const late=[...rqPend.values()].some(v=>t-v>2000);
+  el.className=rqErr||late?'ng':'';
+  el.textContent=rqErr?rqErr:late?'親に届いていません(寝ている・切れている?)':rqPend.size?'送っています…':'';
+}
+setInterval(rqUi,500);
+function rq(op,d){
+  if(!isRemote())return;
+  const id=rqSeq();rqPend.set(id,performance.now());rqErr='';rqUi();
+  const o={by:did,t:Math.round(now()),op};if(d!==undefined)o.d=JSON.stringify(d);
+  set(R('cmreq/'+id),o).catch(e=>{rqPend.delete(id);rqErr='送れません: '+(e.code||e.message)+'(Firebaseのルールに cmreq が必要)';rqUi();log(rqErr)});
+}
+const rqDone=new Set();let rqLast={};
+onValue(R('cmreq'),s=>{
+  const v=s.val()||{};rqLast=v;
+  /* 遠隔: 消えたお願いは、届いたもの */
+  [...rqPend.keys()].forEach(k=>{if(!(k in v))rqPend.delete(k)});rqUi();
+  procReq();
+},e=>{});
+/* 親: サーバーの一覧を引き継いでから実行する(引き継ぐ前に実行すると、引き継ぎで上書きされるため) */
+function procReq(){
+  if(!isOwner()||!adopted)return;
+  const v=rqLast;
+  Object.keys(v).sort().forEach(k=>{
+    if(rqDone.has(k))return;rqDone.add(k);
+    try{applyReq(v[k])}catch(e){log('遠隔のお願いを実行できません: '+e.message)}
+    set(R('cmreq/'+k),null).catch(()=>{});
+  });
+}
 
 load();
 const oaRow=()=>rows.find(r=>r.st==='oa');
@@ -483,8 +547,9 @@ function startRow(r,how,why,agoMs){
 const firstWait=k=>rows.find(r=>r.st==='wait'&&(!k||r.k===k));
 /* 次に検知で始まるQ。待機中の確定がQより上にあれば、その確定が消えるまで無し */
 function nextQ(){for(const r of rows){if(r.st!=='wait')continue;if(r.k==='F')return null;return r}return null}
-function skip(){if(!isOwner())return;lastEnd=null;const c=oaRow();if(c){endRow(c);log('スキップ: '+(c.name||''))}else{const w=firstWait();if(!w)return;w.st='done';stack.push(w.id);log('スキップ: '+(w.name||''))}save();lastSig=''}
+function skip(){if(isRemote()){rq('skip');return}if(!isOwner())return;lastEnd=null;const c=oaRow();if(c){endRow(c);log('スキップ: '+(c.name||''))}else{const w=firstWait();if(!w)return;w.st='done';stack.push(w.id);log('スキップ: '+(w.name||''))}save();lastSig=''}
 function back(){
+  if(isRemote()){rq('back');return}
   if(!isOwner())return;
   lastEnd=null;
   const c=oaRow();
@@ -492,7 +557,39 @@ function back(){
   else{const id=stack.pop();const r=rows.find(x=>x.id===id);if(!r)return;r.st='wait';guardUntil=0;log('バック(戻した): '+(r.name||''))}
   save();lastSig='';
 }
-function nowStart(){if(!isOwner())return;const w=firstWait();if(!w)return;startRow(w,'W','手で開始')}
+function nowStart(){if(isRemote()){rq('now');return}if(!isOwner())return;const w=firstWait();if(!w)return;startRow(w,'W','手で開始')}
+
+/* ===== 親: 遠隔のお願いを実行する ===== */
+const EDITF=['k','tx','name','dtx'];
+const editOf=r=>({id:r.id,k:r.k,tx:r.tx||'',name:r.name||'',dtx:r.dtx||''});
+function fixRow(r){r.at=r.k==='F'?pT(r.tx):null;r.dur=calcDur(r);return r}
+let ownTypingLater=false;
+function applyReq(q){
+  if(!q||typeof q.op!=='string')return;
+  const d=q.d?JSON.parse(q.d):{};
+  const age=now()-(+q.t||0);
+  const byId=id=>rows.find(r=>r.id===id);
+  const tag='遠隔: ';
+  /* 進行のボタンは、古いお願い(10秒より前)は実行しない(親が寝ていて、あとから届いたときに間違って動かないため) */
+  if(['now','skip','back','cut'].includes(q.op)&&age>10000){log(tag+'古いお願いなので実行しません('+q.op+')');return}
+  switch(q.op){
+    case 'set':{const r=byId(d.id);if(!r)return;EDITF.forEach(f=>{if(typeof d[f]==='string')r[f]=f==='k'?(d[f]==='F'?'F':'Q'):d[f].slice(0,200)});fixRow(r);break}
+    case 'add':{(d.rows||[]).forEach(x=>{if(!x||typeof x.id!=='string'||byId(x.id))return;rows.push(fixRow({id:x.id,k:x.k==='F'?'F':'Q',tx:String(x.tx||''),name:String(x.name||'').slice(0,200),dtx:String(x.dtx||''),st:'wait'}))});log(tag+(d.rows||[]).length+' 件を追加');break}
+    case 'del':{const r=byId(d.id);if(!r||r.st==='oa')return;rows.splice(rows.indexOf(r),1);stack=stack.filter(x=>x!==r.id);log(tag+'削除: '+(r.name||''));break}
+    case 'st':{const r=byId(d.id);if(!r||r.st==='oa')return;if(d.st==='wait'&&r.st==='done'){r.st='wait';stack=stack.filter(x=>x!==r.id)}else if(d.st==='done'&&r.st==='wait'){r.st='done';stack.push(r.id)}break}
+    case 'move':{const r=byId(d.id);if(!r||r.st==='oa')return;rows.splice(rows.indexOf(r),1);const a=d.after?rows.findIndex(x=>x.id===d.after):-1;rows.splice(a+1,0,r);break}
+    case 'reset':{rows.forEach(r=>{r.st='wait';r.how=null});stack=[];guardUntil=0;log(tag+'最初から');break}
+    case 'clear':{rows=[];stack=[];log(tag+'全部消す');break}
+    case 'now':{const w=firstWait();if(!w)return;startRow(w,'W',tag+'手で開始',Math.max(0,Math.min(10000,age)));return}
+    case 'skip':skip();return;
+    case 'back':back();return;
+    case 'cut':jihouCut();return;
+    default:return;
+  }
+  save();lastSig='';
+  if(mode==='edit'){if(typing())ownTypingLater=true;else drawEdit()}
+}
+$('tb').addEventListener('focusout',()=>{setTimeout(()=>{if(ownTypingLater&&!typing()&&isOwner()){ownTypingLater=false;drawEdit()}},0)});
 
 /* 0.1秒ごと: 終了の判定と、確定の開始 */
 function engine(){
@@ -574,7 +671,7 @@ function drawEdit(){
 }
 const rowOf=el=>{const tr=el.closest('tr');return tr&&rows.find(r=>r.id===tr.dataset.id)};
 $('tb').addEventListener('input',e=>{
-  if(!isOwner()){drawEdit();return}
+  if(!canEdit()){drawEdit();return}
   const r=rowOf(e.target);if(!r)return;
   if(e.target.classList.contains('at')){r.tx=e.target.value;r.at=pT(r.tx);e.target.classList.toggle('bad',r.at==null)}
   else if(e.target.classList.contains('nm'))r.name=e.target.value;
@@ -588,8 +685,15 @@ $('tb').addEventListener('input',e=>{
 });
 /* 欄を出るとき: 読めた値は、きれいな表記に直す */
 $('tb').addEventListener('focusout',e=>{
-  if(!isOwner())return;
+  if(!canEdit())return;
   const r=rowOf(e.target);if(!r)return;
+  /* 遠隔: 欄を出たときに1回だけ送る(1文字ごとには送らない) */
+  if(isRemote()){
+    if(e.target.classList.contains('du')&&r.dur!=null&&zen(r.dtx)!==''){r.dtx=fD(r.dur);e.target.value=r.dtx}
+    else if(e.target.classList.contains('at')&&r.at!=null){r.tx=fmt(Math.round(r.at));e.target.value=r.tx}
+    if(e.target.matches('.at,.nm,.du'))rq('set',editOf(r));
+    return;
+  }
   if(e.target.classList.contains('du')&&r.dur!=null&&zen(r.dtx)!==''){r.dtx=fD(r.dur);e.target.value=r.dtx;save()}
   else if(e.target.classList.contains('at')&&r.at!=null){r.tx=fmt(Math.round(r.at));e.target.value=r.tx;save()}
 });
@@ -602,8 +706,9 @@ function nameStep(n,d){
 }
 const setDur=(r,sec)=>{r.dtx=sec==null?'':fD(sec);r.dur=calcDur(r)};
 $('tb').addEventListener('click',e=>{
-  const b=e.target.closest('button');if(!b||!isOwner())return;
+  const b=e.target.closest('button');if(!b||!canEdit())return;
   const r=rowOf(b);if(!r)return;const i=rows.indexOf(r);
+  if(isRemote()&&r.st==='oa'&&(b.classList.contains('del')||b.classList.contains('stb')))return;
   const c=b.classList;
   if(c.contains('kq')||c.contains('kf')){r.k=c.contains('kf')?'F':'Q';r.dur=calcDur(r)}
   else if(c.contains('nc'))r.name='';
@@ -621,6 +726,11 @@ $('tb').addEventListener('click',e=>{
     if(r.st==='done'){r.st='wait';stack=stack.filter(x=>x!==r.id)}
     else if(r.st==='wait'){r.st='done';stack.push(r.id)}
   }else return;
+  if(isRemote()){
+    if(b.classList.contains('del'))rq('del',{id:r.id});
+    else if(b.classList.contains('stb'))rq('st',{id:r.id,st:r.st});
+    else rq('set',editOf(r));
+  }
   drawEdit();save();lastSig='';
 });
 /* ===== 行の並べ替え(左端の ⋮⋮ をつかんで上下に動かす) =====
@@ -643,11 +753,11 @@ function dragLoop(){
 function endDrag(ok){
   if(!drag)return;
   const {r,to}=drag;cancelAnimationFrame(drag.raf);drag=null;
-  if(ok&&isOwner()){const from=rows.indexOf(r);let t=to;if(t>from)t--;if(from>=0&&t!==from){rows.splice(from,1);rows.splice(t,0,r);save();lastSig=''}}
+  if(ok&&canEdit()){const from=rows.indexOf(r);let t=to;if(t>from)t--;if(from>=0&&t!==from){rows.splice(from,1);rows.splice(t,0,r);if(isRemote())rq('move',{id:r.id,after:t>0?rows[t-1].id:null});save();lastSig=''}}
   drawEdit();
 }
 $('tb').addEventListener('pointerdown',e=>{
-  const h=e.target.closest('.hd');if(!h||!isOwner())return;
+  const h=e.target.closest('.hd');if(!h||!canEdit())return;
   const r=rowOf(h);if(!r||r.st==='oa')return;
   e.preventDefault();
   h.closest('tr').classList.add('drag');
@@ -658,9 +768,9 @@ $('tb').addEventListener('pointerdown',e=>{
 $('tb').addEventListener('pointermove',e=>{if(drag)drag.y=e.clientY});
 $('tb').addEventListener('pointerup',()=>endDrag(true));
 $('tb').addEventListener('pointercancel',()=>endDrag(false));
-$('add').onclick=()=>{if(!isOwner())return;rows.push({id:nid(),k:'Q',tx:'',at:null,name:'',dur:null,dtx:'',st:'wait'});drawEdit();save();const n=document.querySelectorAll('#tb .nm');if(n.length)n[n.length-1].focus()};
-$('resetSt').onclick=()=>{if(!isOwner())return;if(!confirm('全部を「待機」に戻します。よろしいですか?'))return;rows.forEach(r=>{r.st='wait';r.how=null});stack=[];guardUntil=0;drawEdit();save();lastSig=''};
-$('clearAll').onclick=()=>{if(!isOwner())return;if(!confirm('一覧を全部消します。よろしいですか?'))return;rows=[];stack=[];drawEdit();save();lastSig=''};
+$('add').onclick=()=>{if(!canEdit())return;const nr={id:nid(),k:'Q',tx:'',at:null,name:'',dur:null,dtx:'',st:'wait'};rows.push(nr);if(isRemote())rq('add',{rows:[editOf(nr)]});drawEdit();save();const n=document.querySelectorAll('#tb .nm');if(n.length)n[n.length-1].focus()};
+$('resetSt').onclick=()=>{if(!canEdit())return;if(!confirm('全部を「待機」に戻します。よろしいですか?'))return;if(isRemote())rq('reset');rows.forEach(r=>{r.st='wait';r.how=null});stack=[];guardUntil=0;drawEdit();save();lastSig=''};
+$('clearAll').onclick=()=>{if(!canEdit())return;if(!confirm('一覧を全部消します。よろしいですか?'))return;if(isRemote())rq('clear');rows=[];stack=[];drawEdit();save();lastSig=''};
 /* ===== 写真から(頼み文をコピー) =====
    スマホのClaudeに、放送進行表の写真とこの頼み文を送る → 答えを上の枠に貼って「追加する」 */
 const PROMPT=`添付の写真は「放送進行表」です。前の決まりは使わず、この決まりだけで読んでください。表の行を上から順に、1行1件で次の形にし、コードブロック1つにまとめて返してください。説明はいりません。
@@ -697,8 +807,8 @@ $('promptCopy').onclick=async()=>{
   }
 };
 $('pasteAdd').onclick=()=>{
-  if(!isOwner())return;
-  let n=0;
+  if(!canEdit())return;
+  let n=0;const added=[];
   $('paste').value.split(/\r?\n/).forEach(line=>{
     if(!line.trim())return;
     const f=line.split(/\t|,|，/).map(x=>x.trim());
@@ -710,17 +820,22 @@ $('pasteAdd').onclick=()=>{
     else{name=f[1]||'';dur=f[2]}
     const row={id:nid(),k:kk,tx,at:kk==='F'?pT(tx):null,name,dtx:String(dur||''),st:'wait'};
     row.dur=calcDur(row);if(row.dur!=null&&row.dtx.trim()!=='')row.dtx=fD(row.dur);
-    rows.push(row);n++;
+    rows.push(row);added.push(editOf(row));n++;
   });
+  if(isRemote()&&added.length)rq('add',{rows:added});
   $('paste').value='';drawEdit();save();lastSig='';
   if(n)log('一括入力: '+n+' 件を追加');
 };
 $('bBack').onclick=back;$('bSkip').onclick=skip;$('bNow').onclick=nowStart;
-$('bCut').onclick=()=>{
-  if(!isOwner())return;
+function jihouCut(){
   const f=rows.find(r=>r.st==='wait'&&isJihou(r));
   if(!f){log('時報カット: 待機中の時報の行がありません');return}
   cutJihou(f,'ボタン');
+}
+$('bCut').onclick=()=>{
+  if(isRemote()){rq('cut');return}
+  if(!isOwner())return;
+  jihouCut();
 };
 function fitRun(){const w=$('display').getBoundingClientRect().right-18;if(w>0)document.documentElement.style.setProperty('--runw',Math.round(w)+'px')}
 addEventListener('resize',fitRun);if(document.fonts)document.fonts.ready.then(fitRun);
