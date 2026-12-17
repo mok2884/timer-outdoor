@@ -110,7 +110,9 @@ body.ro #tb,body.ro .bar,body.ro #paste,body.ro #pasteAdd,body.ro #ctrls{pointer
 .empty{color:#64748b;font-size:16px;padding:24px 0;text-align:center}
 .done-n{color:#475569;font-size:13px;padding-left:6px}
 #ctrls{display:flex;gap:12px;padding:10px 0}
+#promptCopy{background:#1e3a5f;color:#bfdbfe;border:1px solid #60a5fa}
 #ctrls button{width:46px;height:42px;padding:0;font-size:14px;font-weight:600;background:#1e293b;color:#94a3b8;border-radius:6px}
+#ctrls #bCut{width:auto;margin-left:18px;padding:0 14px;font-size:13px;color:#fde68a;border:1px solid #a16207}
 #log{font-family:monospace;font-size:11px;color:#64748b;padding:2px 0 8px;min-height:20px;max-height:80px;overflow:hidden}
 #log div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #log div+div{margin-top:2px}
@@ -152,7 +154,7 @@ footer .chip,footer .chip.ok,footer .chip.wait{font-size:11px;padding:1px 7px;co
       <summary>一括入力(貼り付け)</summary>
       <div class="hint">1行に1件。「発行,時間,名前,秒数」の順で、カンマかタブで区切ります。発行は Q か 確定。Q の時間は空で構いません。秒数は 22 や 1'22" の形です(確定は空でもかまいません)。<br>例:　Q,,サンプルA,15　　確定,05:35:00,サンプルB,1'22"</div>
       <textarea id="paste" spellcheck="false" placeholder="Q,,サンプルA,15&#10;確定,12:30,サンプルB,30"></textarea>
-      <button id="pasteAdd">追加する</button>
+      <button id="pasteAdd">追加する</button> <button id="promptCopy" title="スマホのClaudeに、写真と一緒に送る頼み文をコピー">頼み文をコピー</button> <span id="promptMsg" class="hint" style="display:inline"></span>
     </details>
     <details open>
       <summary>音のソースと検知の設定</summary>
@@ -162,12 +164,12 @@ footer .chip,footer .chip.ok,footer .chip.wait{font-size:11px;padding:1px 7px;co
       <div class="srow"><span>終了後に検知しない</span><input id="sGuard" type="range" min="0" max="10" step="0.5"><b id="vGuard"></b></div>
       <div class="srow"><span>連続とみなす範囲(終了後)</span><input id="sFb" type="range" min="2" max="10" step="0.5"><b id="vFb"></b></div>
       <div class="srow"><span>Qを進めて始める</span><input id="sAdv" type="range" min="0" max="1.5" step="0.1"><b id="vAdv"></b></div>
-      <div class="hint">しきい値より大きい音を「音あり」、小さい音を「無音」とみなします。無音が上の時間つづいたあとに音が入ると、Qの開始とみなします。<br>CMを連続で打ったときのために、行が終わってから「終了後に検知しない」の間(初期値2秒)に音があり、さらにそのあと「連続とみなす範囲」まで(初期値4秒)の間にも音があれば、次のQは、前の行が終わった瞬間から始まっていたことにします。それ以外は、いつもどおり、無音のあとに音が入った瞬間から始まります。秒数なしの確定は、時間になった瞬間を「終わり」とみなします。<br>Qの秒数は切り上げなので、実際の音は少し早く終わります。そのぶん、Qは「進めて始める」秒数だけ進めた状態から数えます(確定には使いません)。</div>
+      <div class="hint">しきい値より大きい音を「音あり」、小さい音を「無音」とみなします。無音が上の時間つづいたあとに音が入ると、Qの開始とみなします。<br>CMを連続で打ったときのために、行が終わってから「終了後に検知しない」の間(初期値2秒)に音があり、さらにそのあと「連続とみなす範囲」まで(初期値4秒)の間にも音があれば、次のQは、前の行が終わった瞬間から始まっていたことにします。それ以外は、いつもどおり、無音のあとに音が入った瞬間から始まります。秒数なしの確定(番組の頭・時報など)と、時報の行のあとでは、この「連続」の判定は使いません。<br>時報(JON の行)を出すときは、その4秒前から6秒後まで、音で検知しません。時報の時刻(XX・JON)にQのCMがOA中なら、時報はカットされたとみなして済みにします(CMはそのまま)。微妙なときは「時報カット」ボタンで、次の時報だけを済みにできます。<br>Qの秒数は切り上げなので、実際の音は少し早く終わります。そのぶん、Qは「進めて始める」秒数だけ進めた状態から数えます(確定には使いません)。</div>
     </details>
   </section>
   <section id="runView">
     <div id="list"></div>
-    <div id="ctrls"><button id="bBack" title="バック(1つ戻す)" aria-label="バック">＜＜</button><button id="bNow" title="今、始まった" aria-label="今、始まった">▶</button><button id="bSkip" title="スキップ" aria-label="スキップ">＞＞</button></div>
+    <div id="ctrls"><button id="bBack" title="バック(1つ戻す)" aria-label="バック">＜＜</button><button id="bNow" title="今、始まった" aria-label="今、始まった">▶</button><button id="bSkip" title="スキップ" aria-label="スキップ">＞＞</button><button id="bCut" title="次の時報(XX・JON)だけを済みにする。OA中のCMはそのまま" aria-label="時報カット">時報カット</button></div>
     <div id="log"></div>
   </section>
 </main>
@@ -353,7 +355,7 @@ const KEY='cmState1';
 let rows=[],stack=[],mode='edit';
 const S={thr:-50,hold:1.0,guard:2.0,fb:4,adv:1.0,dev:''};
 const nid=()=>'r'+Math.random().toString(36).slice(2,9);
-function saveLocal(){try{localStorage.setItem(KEY,JSON.stringify({rows:rows.map(r=>({id:r.id,k:r.k,tx:r.tx,at:r.at,name:r.name,dur:r.dur,dtx:r.dtx,st:r.st==='oa'?'wait':r.st})),stack,S,mode}))}catch(e){}}
+function saveLocal(){try{localStorage.setItem(KEY,JSON.stringify({rows:rows.map(r=>({id:r.id,k:r.k,tx:r.tx,at:r.at,name:r.name,dur:r.dur,dtx:r.dtx,st:r.st==='oa'?'wait':r.st,cut:r.cut||undefined})),stack,S,mode}))}catch(e){}}
 function save(){saveLocal();publish();pushState()}
 function load(){
   try{const j=JSON.parse(localStorage.getItem(KEY)||'null');
@@ -434,6 +436,26 @@ onValue(R('cmdata'),s=>{
 
 load();
 const oaRow=()=>rows.find(r=>r.st==='oa');
+/* ===== 時報 =====
+   JON の行と、毎時 59分50秒以降の XX の行を「時報」とみなす */
+const isJON=r=>r.k==='F'&&/^\s*(JON|ＪＯＮ)|時報/i.test(r.name||'');
+const isXXj=r=>r.k==='F'&&/^\s*(XX|ＸＸ|××)/i.test(r.name||'')&&r.at!=null&&((r.at%3600)+3600)%3600>=3590;
+const isJihou=r=>isJON(r)||isXXj(r);
+/* 時報をカットする: その行と、そのあと10秒以内の時報の行を「済み(カット)」にする。OA中のCMには触らない */
+function cutJihou(f,why){
+  const t0=f.at==null?null:f.at;
+  rows.forEach(r=>{
+    if(r.st!=='wait'||!isJihou(r))return;
+    if(r!==f&&(t0==null||r.at==null||r.at<t0||r.at>t0+10))return;
+    r.st='done';r.cut=true;stack.push(r.id);
+  });
+  log('時報カット: '+(f.name||'')+' ('+why+')');save();lastSig='';
+}
+/* 時報を出すとき(カットしていない JON がある)は、その4秒前から6秒後まで、音で検知しない */
+function jihouGuard(t){
+  if(t==null)return false;
+  return rows.some(r=>isJON(r)&&!r.cut&&r.at!=null&&t>=r.at-4&&t<=r.at+6);
+}
 function remainOf(r){
   const d=r.dur||0;
   if(r.how==='T'){const t=tsec();return t==null?d:r.at+d-t}
@@ -451,7 +473,7 @@ function startRow(r,how,why,agoMs){
   lastEnd=null;
   const c=oaRow();if(c&&c!==r)endRow(c);
   /* 秒数なし: すぐ消える。時間になった瞬間を「終わり」とみなす */
-  if(r.dur===0){r.st='done';stack.push(r.id);guardUntil=performance.now()+S.guard*1000;markEnd(0);log((r.k==='Q'?'Q ':'')+'実行: '+(r.name||'(名前なし)')+' ('+why+')');save();lastSig='';return}
+  if(r.dur===0){r.st='done';stack.push(r.id);guardUntil=performance.now()+S.guard*1000;lastEnd=null; /* 秒数なしの確定(番組の頭・時報など)のあとは「連続」を使わない */log((r.k==='Q'?'Q ':'')+'実行: '+(r.name||'(名前なし)')+' ('+why+')');save();lastSig='';return}
   r.st='oa';r.how=how;
   /* Qは、尺の切り上げぶん、設定の秒数だけ進めた状態から始める(確定には使わない) */
   if(how==='W')r.w0=now()-(agoMs||0)-(r.k==='Q'?S.adv*1000:0);
@@ -487,13 +509,18 @@ function engine(){
       if(c.how==='T'){
         if(t==null){}
         else if(t<c.at-0.5){c.st='wait';c.how=null;log('時間が戻ったので待機に戻しました: '+(c.name||''));save()}
-        else if(t>=c.at+(c.dur||0)){endRow(c);markEnd((t-(c.at+(c.dur||0)))*1000);save()}
+        else if(t>=c.at+(c.dur||0)){endRow(c);if(isJihou(c))lastEnd=null;else markEnd((t-(c.at+(c.dur||0)))*1000);save()}
       }else if(now()-c.w0>=(c.dur||0)*1000){const over=now()-(c.w0+(c.dur||0)*1000);endRow(c);markEnd(over);save()}
     }
     /* 確定: 走っているタイマーが、その時間を「またいだ」ときだけ開始(時間セットで飛び越えた場合は開始しない) */
     if(isOwner()&&t!=null&&T.running&&prevT!=null&&t>prevT&&t-prevT<3){
       const f=rows.filter(r=>r.k==='F'&&r.st==='wait'&&r.at!=null&&r.at>prevT&&r.at<=t).sort((a,b)=>a.at-b.at)[0];
-      if(f)startRow(f,'T','時間');
+      if(f){
+        const c=oaRow();
+        /* 時報の時刻にQのCMがOA中なら、時報はカットされたとみなす(CMはそのまま続ける) */
+        if(isJihou(f)&&c&&c.k!=='F')cutJihou(f,'CM中');
+        else startRow(f,'T','時間');
+      }
     }
     prevT=t;
     drawRun(false);
@@ -634,6 +661,41 @@ $('tb').addEventListener('pointercancel',()=>endDrag(false));
 $('add').onclick=()=>{if(!isOwner())return;rows.push({id:nid(),k:'Q',tx:'',at:null,name:'',dur:null,dtx:'',st:'wait'});drawEdit();save();const n=document.querySelectorAll('#tb .nm');if(n.length)n[n.length-1].focus()};
 $('resetSt').onclick=()=>{if(!isOwner())return;if(!confirm('全部を「待機」に戻します。よろしいですか?'))return;rows.forEach(r=>{r.st='wait';r.how=null});stack=[];guardUntil=0;drawEdit();save();lastSig=''};
 $('clearAll').onclick=()=>{if(!isOwner())return;if(!confirm('一覧を全部消します。よろしいですか?'))return;rows=[];stack=[];drawEdit();save();lastSig=''};
+/* ===== 写真から(頼み文をコピー) =====
+   スマホのClaudeに、放送進行表の写真とこの頼み文を送る → 答えを上の枠に貼って「追加する」 */
+const PROMPT=`添付の写真は「放送進行表」です。前の決まりは使わず、この決まりだけで読んでください。表の行を上から順に、1行1件で次の形にし、コードブロック1つにまとめて返してください。説明はいりません。
+
+【形】
+・TRが「Q」の行 → Q,,名前,秒数
+・それ以外の行 → 確定,送出時刻,名前,秒数
+
+【秒数】
+・DTの「時:分:秒」から、分と秒だけを「1:21」の形で書く
+・SPが JON の行は、秒数を「0:03」にする
+・次の行は秒数を空にする：ASが S2・S3 などの行（番組の頭やスタジオ戻り）、ASが XX の行、DTが空欄の行
+
+【名前】
+・CMとPGは、リマークスから秒数（80" など）を除いたもの。丸数字は普通の数字にする（PT① → PT1）
+・ASが S2・S3 などの行は、その文字（S2 など）
+・ASが XX の行は XX、SPが JON の行は JON
+
+【時刻】
+・送出時刻は紙のまま書く（25:00:03 なども直さない）
+・TRが「E」の行だけは、上の行の送出時刻に、上の行のDTを足した時刻にする
+
+【拾わないもの】
+・灰色の見出しの行（0500T、0600S など）
+・PGの行の「送出時刻＋DT」の範囲の中にある、Qの行
+・手書きの書き込み（数字、丸、線、印など）`;
+$('promptCopy').onclick=async()=>{
+  const ok=()=>{$('promptMsg').textContent='コピーしました';setTimeout(()=>{$('promptMsg').textContent=''},2500)};
+  try{await navigator.clipboard.writeText(PROMPT);ok()}
+  catch(e){
+    const ta=document.createElement('textarea');ta.value=PROMPT;document.body.appendChild(ta);ta.select();
+    try{document.execCommand('copy');ok()}catch(_){$('promptMsg').textContent='コピーできませんでした'}
+    ta.remove();
+  }
+};
 $('pasteAdd').onclick=()=>{
   if(!isOwner())return;
   let n=0;
@@ -654,6 +716,12 @@ $('pasteAdd').onclick=()=>{
   if(n)log('一括入力: '+n+' 件を追加');
 };
 $('bBack').onclick=back;$('bSkip').onclick=skip;$('bNow').onclick=nowStart;
+$('bCut').onclick=()=>{
+  if(!isOwner())return;
+  const f=rows.find(r=>r.st==='wait'&&isJihou(r));
+  if(!f){log('時報カット: 待機中の時報の行がありません');return}
+  cutJihou(f,'ボタン');
+};
 function fitRun(){const w=$('display').getBoundingClientRect().right-18;if(w>0)document.documentElement.style.setProperty('--runw',Math.round(w)+'px')}
 addEventListener('resize',fitRun);if(document.fonts)document.fonts.ready.then(fitRun);
 function setMode(m){
@@ -728,6 +796,7 @@ function armed(){
   if(mode!=='run')return{ok:false,why:'入力画面'};
   if(oaRow())return{ok:false,why:'OA中'};
   if(performance.now()<guardUntil)return{ok:false,why:'終了直後'};
+  if(jihouGuard(tsec()))return{ok:false,why:'時報の前後'};
   if(!nextQ())return{ok:false,why:firstWait('Q')?'確定待ち':'Qの行なし'};
   return{ok:true};
 }
@@ -747,6 +816,7 @@ function contin(t,heard){
   if(!lastEnd)return;
   if(!isOwner()){lastEnd=null;return}
   if(mode!=='run'||oaRow()){lastEnd=null;return}
+  if(jihouGuard(tsec())){lastEnd=null;return}
   const el=t-lastEnd.perf,g=S.guard*1000,e=Math.max(S.fb*1000,g+500);
   if(el<g){if(heard)lastEnd.s1=true;return}
   if(!lastEnd.s1){lastEnd=null;return}
