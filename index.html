@@ -316,6 +316,10 @@ document.addEventListener('wheel',e=>{if(scrLock&&e.ctrlKey)e.preventDefault()},
 function setLock(on){scrLock=on;document.documentElement.classList.toggle('locked',on);$('lkT').textContent=on?'LOCKED':'LOCK';if(!on)unlockedAt=performance.now()}
 hold($('lk'),$('lkFill'),1000,()=>!scrLock,()=>setLock(false));
 $('lk').addEventListener('click',()=>{if(!scrLock&&performance.now()-unlockedAt>600)setLock(true)});
+/* 画面の向きが変わったら(ひっくり返したときも)、固定を外す。向きが変わると拡大の位置がずれて、LOCKED のボタンが画面の外に出て外せなくなるため */
+const onTurn=()=>{if(scrLock)setLock(false)};
+addEventListener('orientationchange',onTurn);
+if(screen.orientation&&screen.orientation.addEventListener)screen.orientation.addEventListener('change',onTurn);
 ownerUi();
 
 /* 表示 */
