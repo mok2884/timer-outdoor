@@ -17,6 +17,13 @@ button:active{transform:scale(.95)}
 #status{font-size:14px;font-weight:bold;padding:5px 10px;border-radius:5px;display:inline-block;margin-top:10px}
 .ok{color:#22c55e;border:1px solid #22c55e}.wait{color:#eab308;border:1px solid #eab308}.ng{color:#ef4444;border:1px solid #ef4444}
 .s .ok,.s .wait,.s .ng,.c .ok,.c .wait,.c .ng{color:#64748b;border:1px solid #334155}
+/* CUE の子機: 画面の固定(LOCK)。CONNECTED の横に、同じ形・同じ暗さで。幅は LOCKED に合わせて固定(文字が変わってもボタンが動かない) */
+#stRow{display:inline-flex;gap:8px;align-items:flex-start;white-space:nowrap}
+#lk{display:none;position:relative;overflow:hidden;font-size:14px;font-weight:bold;padding:5px 0;width:84px;text-align:center;border-radius:5px;margin-top:10px;color:#64748b;border:1px solid #334155;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none;cursor:pointer}
+.c #lk{display:inline-block}
+#lkFill{position:absolute;left:0;top:0;bottom:0;width:0;background:rgba(100,116,139,.35)}
+#lk span{position:relative}
+html.locked,html.locked body{touch-action:none;overscroll-behavior:none}
 #lblRow{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;width:100%}
 #slaveLabel{font-size:30px;font-weight:700;text-align:center;font-family:Roboto,sans-serif}
 .s #slaveLabel,.c #slaveLabel{font-size:34px;font-weight:900}
@@ -129,7 +136,7 @@ body.l{justify-content:flex-start;padding-top:14px;box-sizing:border-box}
 <div id="display"></div>
 <div id="lblRow"><span></span><div id="slaveLabel">REAL TIME / TIMER</div><button id="qrBtn" onclick="qrShow(1)">QR</button></div>
 <div id="cueInfo"><div id="cueLabel">--</div><div id="cueTimeRow"><span id="cueTargetTime">--:--</span><span id="cueRemain">--:--</span></div></div>
-<div id="status" class="wait">CONNECTING...</div>
+<span id="stRow"><div id="status" class="wait">CONNECTING...</div><div id="lk"><div id="lkFill"></div><span id="lkT">LOCK</span></div></span>
 <div id="dbg"><span id="sy"></span><span id="wl"></span></div>
 <div id="err"></div>
 <div id="ghost" title="2秒長押しで、止めなかった場合の時間に戻して走らせる"><div class="gf"></div><span id="ghostT"></span></div>
@@ -298,6 +305,17 @@ function hold(el,fill,ms,skip,fn){
   el.addEventListener('contextmenu',e=>e.preventDefault());
 }
 hold($('ctlBtn'),$('ctlFill'),1000,()=>!ownerReady,()=>set(R('owner'),did).catch(bad));
+/* ===== CUE の子機: 画面の固定 =====
+   指で拡大・移動してアドレスバーを消したあと、LOCK を押すと、指で触っても画面が動かなくなる。
+   外すときは LOCKED を1秒長押し。開き直すと外れる(ブラウザの拡大も元に戻るため) */
+let scrLock=false,unlockedAt=0;
+const stopMove=e=>{if(scrLock)e.preventDefault()};
+document.addEventListener('touchmove',stopMove,{passive:false});
+['gesturestart','gesturechange'].forEach(t=>document.addEventListener(t,stopMove,{passive:false}));
+document.addEventListener('wheel',e=>{if(scrLock&&e.ctrlKey)e.preventDefault()},{passive:false});
+function setLock(on){scrLock=on;document.documentElement.classList.toggle('locked',on);$('lkT').textContent=on?'LOCKED':'LOCK';if(!on)unlockedAt=performance.now()}
+hold($('lk'),$('lkFill'),1000,()=>!scrLock,()=>setLock(false));
+$('lk').addEventListener('click',()=>{if(!scrLock&&performance.now()-unlockedAt>600)setLock(true)});
 ownerUi();
 
 /* 表示 */
