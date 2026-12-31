@@ -61,6 +61,8 @@ button{font-family:inherit;cursor:pointer}
 .r.nx .tm,.r.nx .cF{color:#ffffff}
 .r .sp2{grid-column:span 2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .r.nx .rm{color:#7ee8c8;font-size:32px;font-weight:700}
+/* ネクストがアナ尻のとき: アナ尻までのリメインはこはく色。その次の行(次の確定)のリメインも、緑で見せる(割り込めるまで何秒・何秒までに上げるか) */
+.r.nx.an .rm{color:#d9b46a}
 /* ネクストの行は固定。その下(2行目から)がスクロールする */
 #nxw{flex:none}
 /* 次の放送の日の行に付ける「翌」 */
@@ -393,7 +395,8 @@ function drawView(n){
   const L=$('lst'),N=$('nxw'),st=L.scrollTop;L.textContent='';N.textContent='';
   if(!fut.length){const e=document.createElement('div');e.className='empty';e.textContent='予定なし';N.appendChild(e);return}
   fut.forEach((r,i)=>{
-    const e=document.createElement('div');e.className='r'+(i===0?' nx':'')+(i===1&&fut[0].run?' gn':'');
+    const ana=fut[0].f&&fut[0].lb==='アナ尻';
+    const e=document.createElement('div');e.className='r'+(i===0?' nx':'')+(i===0&&ana?' an':'')+(i===1&&(fut[0].run||ana)?' gn':'');
     const c=(cl,tx)=>{const d=document.createElement('span');d.className=cl;d.textContent=tx;e.appendChild(d)};
     /* CM中: 「Q」と時刻は消して、「Q CM」と減っていく尺(白)だけ。右のリメインもなし */
     c('mk '+r.c,r.run?'':r.mk);const tm=tmEl('tm',r.t);if(r.run)tm.style.visibility='hidden';e.appendChild(tm);
